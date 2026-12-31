@@ -43,6 +43,17 @@ Environment variables:
 
 The web package depends on workspace `@quiz/protocol`, so install must run from the monorepo root.
 
+## Web production deploy (GitHub Actions)
+
+The `deploy-web` job in `.github/workflows/ci.yml` deploys the web app to Vercel production on every push to `main`, after `check` and `e2e` pass. It does not deploy the party Worker.
+
+Repository (or `production` environment) secrets it needs:
+
+- `VERCEL_TOKEN`: a Vercel account token
+- `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`: from `.vercel/project.json` after running `vercel link`
+
+The project settings above still apply, including Root Directory `apps/web`. To require approval before each deploy, add required reviewers to the `production` environment in GitHub. If Vercel's Git integration is also connected, turn off one of the two to avoid double deploys.
+
 ## Cloudflare party preview
 
 Set `ALLOWED_ORIGINS` at deploy time to this Vercel project only. Do **not** use `https://*.vercel.app`.
