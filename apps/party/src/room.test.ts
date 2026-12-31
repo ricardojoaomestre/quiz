@@ -169,6 +169,11 @@ describe("room lifecycle", () => {
     await room.handle("h", intent("HOST_ACTION", { action: "RESUME" }));
     expect(room.room!.round!.goAt).toBe(1_000_900);
     expect(room.room!.round!.playbackEndsAt).toBe(1_001_100);
+    room.room!.round!.visibleUntil = 1_000_800;
+    await room.handle("h", intent("HOST_ACTION", { action: "PAUSE" }));
+    tick(200);
+    await room.handle("h", intent("HOST_ACTION", { action: "RESUME" }));
+    expect(room.room!.round!.visibleUntil).toBe(1_001_000);
   });
 
   it("marks players disconnected on restore and re-arms the deadline alarm", async () => {

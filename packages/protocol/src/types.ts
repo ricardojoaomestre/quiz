@@ -102,6 +102,7 @@ export interface RoundPublic {
   answers?: RevealAnswer[];
   goAt?: number;
   playbackEndsAt?: number;
+  visibleUntil?: number;
 }
 
 export interface BaseView {
