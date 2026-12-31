@@ -223,6 +223,31 @@
     );
   }
 
+  function urlLine(prefix, host, path) {
+    return (
+      "<p class='join-url'>" +
+      esc(prefix) +
+      " <span class='url-host'>" +
+      esc(host) +
+      "</span><span class='url-path'>" +
+      esc(path) +
+      "</span></p>"
+    );
+  }
+
+  function fitUrlLines() {
+    var lines = document.querySelectorAll(".join-url");
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      var size = 2.2;
+      line.style.fontSize = size + "vw";
+      while (size > 1.3 && line.scrollWidth > line.clientWidth + 1) {
+        size -= 0.1;
+        line.style.fontSize = size + "vw";
+      }
+    }
+  }
+
   function qrBlock(value, label, big) {
     return (
       "<div class='qr" +
@@ -472,7 +497,10 @@
       }
       html += "</div><div class='lobby-copy'>";
       html += "<h2>À espera do anfitrião</h2>";
-      html += "<p class='join-url'>Entra em " + esc(window.location.host + "/j/" + view.roomCode) + "</p>";
+      html += urlLine("Entra em", window.location.host, "/j/" + view.roomCode);
+      if (view.hostQrVisible && hostToken) {
+        html += urlLine("Anfitrião:", window.location.host, "/h/" + view.roomCode + "?k=" + hostToken);
+      }
       html += "</div></div>";
     }
     if (view.round && view.phase !== "LOBBY" && view.phase !== "PODIUM") {
@@ -539,6 +567,7 @@
         send({ type: "REQUEST_HOST_REISSUE" });
       };
     }
+    fitUrlLines();
   }
 
   function boot() {
