@@ -5,6 +5,7 @@ import { REACTION_EMOJIS } from "@quiz/protocol";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PhoneInput } from "@/components/PhoneInput";
+import { phoneResultLine } from "@/lib/results";
 import { emitQuiz, readStore, storageKey } from "@/lib/party";
 import { connectRoom, type SocketHandle } from "@/lib/socket";
 
@@ -82,15 +83,15 @@ export default function PlayPage() {
           ) : null}
           {view.submitted ? <p>Já respondeste</p> : null}
           {view.phase === "LOBBY" ? <p>À espera do anfitrião</p> : null}
-          {view.phase === "REVEAL" && view.round && view.round.deltas ? (
-            <p>
-              {view.round.deltas
-                .filter(function (d) {
+          {view.phase === "REVEAL" && view.round ? (
+            <p data-testid="phone-result">
+              {phoneResultLine(
+                view.round.type,
+                (view.round.deltas || []).filter(function (d) {
                   return d.playerId === view.you.id;
-                })
-                .map(function (d) {
-                  return "+" + d.points + " · " + d.detail;
-                })}
+                })[0],
+                view.ownPayload,
+              )}
             </p>
           ) : null}
           <div className="row">

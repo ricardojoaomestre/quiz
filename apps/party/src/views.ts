@@ -46,6 +46,9 @@ function roundPublic(room: InternalRoom, role: Role, playerId?: string): RoundPu
   if (revealPhase) {
     base.reveal = room.round.reveal;
     base.deltas = room.round.deltas;
+    base.answers = Object.keys(room.round.submissions).map(function (playerId) {
+      return { playerId: playerId, payload: room.round!.submissions[playerId]!.payload };
+    });
   }
   if (playerId && room.round.submissions[playerId] && (room.phase === "ANSWERING" || revealPhase)) {
     // own payload is attached on player/host views, not here

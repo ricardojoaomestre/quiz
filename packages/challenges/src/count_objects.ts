@@ -28,9 +28,11 @@ const KIND_PT: Record<ShapeKind, string> = {
   triangle: "triângulos",
 };
 
+export type CountTvShape = Omit<CountShape, "target">;
+
 export const countObjects: ChallengeModule<
   CountPrivate,
-  { prompt: string; shapes: CountShape[]; targetKind: ShapeKind; targetFill: string },
+  { prompt: string; shapes: CountTvShape[]; targetKind: ShapeKind; targetFill: string },
   { kind: "numeric"; prompt: string; min: number; max: number },
   number
 > = {
@@ -57,9 +59,12 @@ export const countObjects: ChallengeModule<
     for (let i = 0; i < distractors; i++) place(false);
     const shuffled = rng.shuffle(shapes);
     const prompt = `Quantos ${KIND_PT[targetKind]} ${targetFill === "#d32f2f" ? "vermelhos" : targetFill === "#1565c0" ? "azuis" : targetFill === "#2e7d32" ? "verdes" : targetFill === "#f9a825" ? "amarelos" : "roxos"} há?`;
+    const tvShapes = shuffled.map(function (shape) {
+      return { kind: shape.kind, x: shape.x, y: shape.y, size: shape.size, fill: shape.fill };
+    });
     return {
       private: { targetKind, targetFill, count: targetCount, shapes: shuffled },
-      tv: { prompt, shapes: shuffled, targetKind, targetFill },
+      tv: { prompt, shapes: tvShapes, targetKind, targetFill },
       phone: { kind: "numeric", prompt: "Quantos contaste?", min: 0, max: 40 },
       introMs: TIMERS_MS.ROUND_INTRO,
       answerMs: TIMERS_MS.count_objects,
@@ -75,6 +80,12 @@ export const countObjects: ChallengeModule<
     return scoreFromAccuracy(accuracy, timing, answer === priv.count ? "Contagem exacta" : `Havia ${priv.count}`);
   },
   reveal(priv) {
-    return { count: priv.count, targetKind: priv.targetKind };
+    return {
+      count: priv.count,
+      targetKind: priv.targetKind,
+      targets: priv.shapes.map(function (shape) {
+        return shape.target;
+      }),
+    };
   },
 };
