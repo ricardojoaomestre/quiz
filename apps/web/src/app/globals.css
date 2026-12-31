@@ -43,6 +43,13 @@ a { color: #9cdcfe; }
 .tv .code { font-size: 10vw; letter-spacing: 0.2em; font-weight: bold; }
 .tv .prompt { font-size: 3.4vw; }
 .tv .timer { font-size: 4vw; }
+.tv-round { padding: 1.4vh 2vw; }
+.tv-round .code { font-size: 3.6vw; letter-spacing: 0.12em; }
+.tv-round h2 { font-size: 2.4vw; margin: 0 0 1vh; }
+.tv-round .prompt { font-size: 3vw; }
+.tv-round .timer { font-size: 3vw; }
+.tv-round .tv-ok { font-size: 1.6vw; padding: 0.8vh 1.4vw; min-width: 0; }
+.tv-round svg { display: block; }
 .tv-ok {
   font-size: 3vw;
   padding: 2vh 4vw;

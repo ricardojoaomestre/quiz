@@ -308,8 +308,8 @@ interface ChallengeModule<TPrivate, TTv, TPhone, TAnswer> {
 
 | Type | TV | Phone input | Correctness |
 | --- | --- | --- | --- |
-| `count_objects` | SVG scene with target shapes + distractors | Integer stepper | Exact count; closeness partial credit |
-| `balance_scales` | N SVG scale diagrams | Integer weight | Exact solution of a generated linear system |
+| `count_objects` | Crowded emoji field shown for 6–8s, then hidden | Integer estimate | Relative closeness; full credit within ~5%, zero beyond ~60% |
+| `balance_scales` | Visual emoji balance scales, no letters or grams | Integer | Exact small-integer answer from 1–2 scales |
 | `speed_math` | Expression (`12 × 7`, `48 ÷ 6`, …) | Integer | Exact |
 | `reaction` | “Quando ficar verde…” + later a shared green flash for spectators | Full-screen tap target; light turns green at scheduled local time | Reaction ms; early tap = penalty |
 | `memory_sequence` | TV plays colour/symbol sequence | Pad matching the sequence alphabet | Longest correct prefix / full match |
@@ -319,8 +319,8 @@ interface ChallengeModule<TPrivate, TTv, TPhone, TAnswer> {
 
 **Generation notes**
 
-- Count: 8–24 targets depending on difficulty; distractors share colour or shape.
-- Scales: 2–4 objects, integer weights 1–9, system uniquely solvable; TV shows the equations as balance drawings.
+- Count: 60–400 target emojis depending on difficulty, plus a few distractors; picture hides after 6–8s while answers stay open.
+- Scales: emoji pans only, at most 6 items per pan, answers ≤ 12; d1 one direct multiple, d2 two chained scales, d3 two scales with a mixed pan.
 - Math: +/− for d1, × for d2, mixed ÷ with integer results for d3. No trick unicode.
 - Reaction: server sets `goAt` = now + random 2000–5000ms (seeded). Phone schedules local green. Window closes at `goAt + 3000ms`.
 - Memory: length 3 / 4 / 6; alphabet of 4 symbols; TV playback 600ms per symbol.
