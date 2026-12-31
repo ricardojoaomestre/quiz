@@ -46,6 +46,7 @@ export interface InternalRound {
   answerMs: number;
   goAt?: number;
   playbackEndsAt?: number;
+  visibleUntil?: number;
 }
 
 export interface InternalRoom {

@@ -45,6 +45,7 @@ function roundPublic(room: InternalRoom, role: Role, playerId?: string): RoundPu
   }
   if (room.round.type === "reaction" && room.round.goAt) base.goAt = room.round.goAt;
   if (room.round.playbackEndsAt) base.playbackEndsAt = room.round.playbackEndsAt;
+  if (room.round.visibleUntil) base.visibleUntil = room.round.visibleUntil;
   if (revealPhase) {
     base.reveal = room.round.reveal;
     base.deltas = room.round.deltas;
