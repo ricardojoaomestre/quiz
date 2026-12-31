@@ -3,7 +3,7 @@
 import { AVATAR_IDS, type AvatarId, type PlayerView, type ServerEvent } from "@quiz/protocol";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { clearStore, readStore, storageKey, writeStore } from "@/lib/party";
 import { connectRoom } from "@/lib/socket";
 
@@ -22,6 +22,8 @@ function JoinRoomInner() {
         : "",
   );
   const [status, setStatus] = useState("A ligar…");
+  const joining = useRef(false);
+  const joinSock = useRef<ReturnType<typeof connectRoom> | null>(null);
 
   useEffect(
     function () {
@@ -41,10 +43,10 @@ function JoinRoomInner() {
         function (s) {
           setStatus(s === "open" ? "Ligado" : "A religar…");
         },
+        function () {
+          sock.send({ type: "HELLO", role: "player", roomCode: roomCode, sessionToken: token });
+        },
       );
-      window.setTimeout(function () {
-        sock.send({ type: "HELLO", role: "player", roomCode: roomCode, sessionToken: token });
-      }, 250);
       return function () {
         sock.close();
       };
@@ -52,8 +54,16 @@ function JoinRoomInner() {
     [roomCode, router],
   );
 
+  useEffect(function () {
+    return function () {
+      if (joinSock.current) joinSock.current.close();
+    };
+  }, []);
+
   function onSubmit(e: FormEvent) {
     e.preventDefault();
+    if (joining.current) return;
+    joining.current = true;
     const sock = connectRoom(
       roomCode,
       function (event: ServerEvent) {
@@ -68,17 +78,22 @@ function JoinRoomInner() {
             router.replace("/play/" + roomCode);
           }
         }
-        if (event.type === "ERROR") setError(event.message);
+        if (event.type === "ERROR") {
+          joining.current = false;
+          setError(event.message);
+        }
         if (event.type === "KICKED") {
+          joining.current = false;
           clearStore(storageKey("session", roomCode));
           setError(event.reason);
         }
       },
       function () {},
+      function () {
+        sock.send({ type: "HELLO", role: "player", roomCode: roomCode });
+      },
     );
-    window.setTimeout(function () {
-      sock.send({ type: "HELLO", role: "player", roomCode: roomCode });
-    }, 250);
+    joinSock.current = sock;
   }
 
   return (

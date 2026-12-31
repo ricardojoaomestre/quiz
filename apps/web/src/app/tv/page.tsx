@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
-import { connectRoom } from "@/lib/socket";
+import { useEffect, useRef, useState } from "react";
+import { connectRoom, type SocketHandle } from "@/lib/socket";
 import { makeRoomCode, storageKey, writeStore } from "@/lib/party";
 import type { ServerEvent } from "@quiz/protocol";
 
@@ -10,6 +10,13 @@ export default function TvCreatePage() {
   const router = useRouter();
   const [status, setStatus] = useState("Pronto");
   const started = useRef(false);
+  const sockRef = useRef<SocketHandle | null>(null);
+
+  useEffect(function () {
+    return function () {
+      if (sockRef.current) sockRef.current.close();
+    };
+  }, []);
 
   function start() {
     if (started.current) return;
@@ -44,6 +51,7 @@ export default function TvCreatePage() {
         sock.send({ type: "CREATE_ROOM", hostPlays: false });
       },
     );
+    sockRef.current = sock;
   }
 
   return (

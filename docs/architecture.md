@@ -393,7 +393,7 @@ During `ANSWERING`, TV shows locked-in avatars only.
 
 Goal: countdowns agree within ~50ms; reaction green is fair.
 
-1. On `WELCOME` and every 20s, client sends 5× `CLOCK_PING`.
+1. On `WELCOME` and every 20s, client sends 5× `CLOCK_PING`. The open handler does not start a second burst.
 2. Offset sample = `serverNow - t0 - rtt/2` with `rtt = t3 - t0` on the client.
 3. Keep the median of the last 5 samples with `rtt < 250ms`. Discard outliers.
 4. `serverNow ≈ Date.now() + offset`.
@@ -494,7 +494,7 @@ Threat model: friends in one room, curious DevTools, accidental double taps. Not
 - Answers never leave the server before `REVEAL` (except puzzle information that is the TV visual).
 - `SUBMIT_ANSWER`: one accepted submission per player per round; further submits ignored (`ALREADY_SUBMITTED`).
 - `REACTION`: max 2 / player / second; allowed emoji set only: `👏 😂 🔥 😮 ❤️ 🎉`.
-- Intents: max 10 / connection / second; excess `RATE_LIMITED`.
+- Intents: max 10 / connection / second; excess `RATE_LIMITED`. `CLOCK_PING` uses a separate 20 / second budget so clock sync cannot trip the gameplay limit.
 - Room create: basic IP throttle at the Worker (e.g. 10 creates / IP / 10 min) to limit code squatting.
 - Nickname: trim, NFKC, strip HTML/control chars, length 2–14, unique in room case-insensitively. Optional small pt-PT denylist; do not block the game on a huge filter.
 - Avatar must be in the catalog.

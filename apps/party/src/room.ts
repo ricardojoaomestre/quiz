@@ -11,6 +11,7 @@ import {
   DEFAULT_ROUND_COUNT,
   ERROR_MESSAGES_PT,
   HOST_QR_VISIBLE_MS,
+  CLOCK_PING_RATE_LIMIT,
   INTENT_RATE_LIMIT,
   MAX_PLAYERS,
   REACTION_EMOJIS,
@@ -123,11 +124,15 @@ export class Room {
 
   private async handleNow(connId: string, raw: unknown): Promise<HandleResult> {
     const now = this.now();
-    if (!this.limits.allow(`i:${connId}`, INTENT_RATE_LIMIT, 1000, now)) {
-      return this.error(connId, "RATE_LIMITED");
-    }
     if (!isClientIntent(raw)) return this.error(connId, "UNKNOWN_INTENT");
     const intent = raw as ClientIntent;
+    if (intent.type === "CLOCK_PING") {
+      if (!this.limits.allow(`c:${connId}`, CLOCK_PING_RATE_LIMIT, 1000, now)) {
+        return this.error(connId, "RATE_LIMITED");
+      }
+    } else if (!this.limits.allow(`i:${connId}`, INTENT_RATE_LIMIT, 1000, now)) {
+      return this.error(connId, "RATE_LIMITED");
+    }
     try {
       switch (intent.type) {
         case "CREATE_ROOM":

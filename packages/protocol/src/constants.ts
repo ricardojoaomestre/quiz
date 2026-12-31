@@ -34,6 +34,7 @@ export const HOST_QR_VISIBLE_MS = 90_000;
 export const ROOM_IDLE_TTL_MS = 30 * 60_000;
 
 export const INTENT_RATE_LIMIT = 10;
+export const CLOCK_PING_RATE_LIMIT = 20;
 export const REACTION_RATE_LIMIT = 2;
 
 export const TIMERS_MS = {
