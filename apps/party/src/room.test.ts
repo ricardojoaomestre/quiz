@@ -36,7 +36,7 @@ describe("room lifecycle", () => {
     room.connect("p1");
     const join = await room.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
     const token = (join.events.find((e) => e.event.type === "WELCOME")?.event as { sessionToken: string }).sessionToken;
-    await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "raposa" }));
+    await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "cobalt-none" }));
     await room.handle("h", intent("HOST_ACTION", { action: "START" }));
     const playerView = room.viewFor("p1") as { round: { reveal?: unknown; tv?: unknown }; phase: string };
     expect(playerView.phase).toBe("ROUND_INTRO");
@@ -71,7 +71,7 @@ describe("room lifecycle", () => {
     await room.handle("h", intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey }));
     room.connect("p1");
     await room.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
-    await room.handle("p1", intent("SET_PROFILE", { nickname: "Rui", avatarId: "polvo" }));
+    await room.handle("p1", intent("SET_PROFILE", { nickname: "Rui", avatarId: "coral-hat" }));
     await room.handle("h", intent("HOST_ACTION", { action: "START" }));
     tick(100);
     await room.handle("h", intent("HOST_ACTION", { action: "PAUSE" }));
@@ -111,7 +111,7 @@ describe("room lifecycle", () => {
     expect(hostHello.events.some((e) => e.event.type === "ERROR")).toBe(false);
     restored.connect("p1");
     await restored.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
-    await restored.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "raposa" }));
+    await restored.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "cobalt-none" }));
     const started = await restored.handle("h2", intent("HOST_ACTION", { action: "START" }));
     expect(started.events.some((e) => e.event.type === "ERROR")).toBe(false);
     expect(restored.room!.phase).toBe("ROUND_INTRO");
@@ -144,7 +144,7 @@ describe("room lifecycle", () => {
     await room.handle("h", intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey }));
     room.connect("p1");
     await room.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
-    await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "raposa" }));
+    await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "cobalt-none" }));
     await room.handle("h", intent("HOST_ACTION", { action: "START" }));
     const paused = await room.handle("h", intent("HOST_ACTION", { action: "PAUSE" }));
     expect(paused.alarmAt).toBeTruthy();
@@ -158,7 +158,7 @@ describe("room lifecycle", () => {
     await room.handle("h", intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey }));
     room.connect("p1");
     await room.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
-    await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "raposa" }));
+    await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "cobalt-none" }));
     await room.handle("h", intent("HOST_ACTION", { action: "START" }));
     room.room!.phase = "ANSWERING";
     room.room!.round!.goAt = 1_000_500;
@@ -196,7 +196,7 @@ describe("room lifecycle", () => {
     await room.handle("h", intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey }));
     room.connect("p1");
     await room.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
-    await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "raposa" }));
+    await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "cobalt-none" }));
     await room.handle("h", intent("HOST_ACTION", { action: "START" }));
     expect(room.room!.round!.seed.includes("K7QM")).toBe(false);
     expect(room.room!.round!.seed.length).toBeGreaterThan(16);
@@ -208,10 +208,10 @@ describe("room lifecycle", () => {
     await room.handle("h", intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey }));
     room.connect("p1");
     await room.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
-    await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "raposa" }));
+    await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "cobalt-none" }));
     room.connect("p2");
     await room.handle("p2", intent("HELLO", { role: "player", roomCode: "K7QM" }));
-    await room.handle("p2", intent("SET_PROFILE", { nickname: "Rui", avatarId: "polvo" }));
+    await room.handle("p2", intent("SET_PROFILE", { nickname: "Rui", avatarId: "coral-hat" }));
     await room.handle("h", intent("HOST_ACTION", { action: "START" }));
     room.room!.phase = "ANSWERING";
     room.room!.phaseEndsAt = 2_000_000;
@@ -231,12 +231,12 @@ describe("room lifecycle", () => {
     room.connect("p1");
     const join = await room.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
     const playerId = (join.events.find((e) => e.event.type === "WELCOME")?.event as { playerId: string }).playerId;
-    await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "raposa" }));
+    await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "cobalt-none" }));
     await room.handle("h", intent("HOST_ACTION", { action: "KICK", targetPlayerId: playerId }));
     room.connect("p2");
     const again = await room.handle("p2", intent("HELLO", { role: "player", roomCode: "K7QM" }));
     expect(again.events.some((e) => e.event.type === "WELCOME")).toBe(true);
-    await room.handle("p2", intent("SET_PROFILE", { nickname: "Ana", avatarId: "raposa" }));
+    await room.handle("p2", intent("SET_PROFILE", { nickname: "Ana", avatarId: "cobalt-none" }));
     expect(Object.values(room.room!.players).some((p) => p.nickname === "Ana")).toBe(true);
   });
 
@@ -248,7 +248,7 @@ describe("room lifecycle", () => {
       const ping = await room.handle("p1", intent("CLOCK_PING", { t0: i }));
       expect(ping.events[0]?.event).toMatchObject({ type: "CLOCK_PONG" });
     }
-    const profile = await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "raposa" }));
+    const profile = await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "cobalt-none" }));
     expect(profile.events.some((e) => e.event.type === "ERROR" && (e.event as { code: string }).code === "RATE_LIMITED")).toBe(
       false,
     );
@@ -260,7 +260,7 @@ describe("room lifecycle", () => {
     await room.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
     let limited = false;
     for (let i = 0; i < 12; i++) {
-      const res = await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "raposa" }));
+      const res = await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "cobalt-none" }));
       if (res.events.some((e) => e.event.type === "ERROR" && (e.event as { code: string }).code === "RATE_LIMITED")) {
         limited = true;
       }

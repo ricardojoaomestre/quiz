@@ -29,7 +29,8 @@ export function toPublic(player: InternalPlayer): PlayerPublic {
 
 function roundPublic(room: InternalRoom, role: Role, playerId?: string): RoundPublic | null {
   if (!room.round) return null;
-  const revealPhase = room.phase === "REVEAL" || room.phase === "LEADERBOARD" || room.phase === "PODIUM";
+  const shownPhase = room.phase === "PAUSED" ? room.pausedFrom : room.phase;
+  const revealPhase = shownPhase === "REVEAL" || shownPhase === "LEADERBOARD" || shownPhase === "PODIUM";
   const base: RoundPublic = {
     index: room.round.index,
     total: room.playlist.length,
