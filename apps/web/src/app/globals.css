@@ -383,7 +383,6 @@ a { color: var(--cobalt); }
   align-items: flex-start;
   justify-content: center;
   padding: 2vh 2vw;
-  transition: background-color 280ms ease, color 280ms ease;
   box-shadow: var(--shadow);
 }
 .memory-colour-label {

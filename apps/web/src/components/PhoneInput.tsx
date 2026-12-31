@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { PhoneInputSpec } from "@quiz/protocol";
 import {
   browserDraftStore,
@@ -44,7 +44,13 @@ export function PhoneInput({
     return (
       <div>
         <p className="phone-prompt">{spec.prompt}</p>
-        <Numeric disabled={disabled} draftKey={draftKey} onSubmit={onSubmit} />
+        <Numeric
+          disabled={disabled}
+          draftKey={draftKey}
+          min={Number(data.min ?? 0)}
+          max={Number(data.max ?? 999)}
+          onSubmit={onSubmit}
+        />
       </div>
     );
   }
@@ -143,96 +149,62 @@ function useDraft(
   ];
 }
 
+// No programmatic focus here: phones only reliably open the keyboard when the
+// player taps the field, and focusing it from code can leave it stuck closed.
 function Numeric({
   disabled,
   draftKey,
+  min,
+  max,
   onSubmit,
 }: {
   disabled: boolean;
   draftKey?: string;
+  min: number;
+  max: number;
   onSubmit: (payload: unknown) => void;
 }) {
   const [value, setValue] = useDraft(draftKey, "numeric", "");
-  const canSubmit = numericSubmitValue(value) !== null;
-  const inputRef = useRef<HTMLInputElement | null>(null);
-
-  function focusInput() {
-    const el = inputRef.current;
-    if (!el || disabled) return;
-    el.focus();
-    const end = el.value.length;
-    try {
-      el.setSelectionRange(end, end);
-    } catch {
-      /* iOS number fields can reject selection */
-    }
-  }
-
-  useEffect(
-    function () {
-      const el = inputRef.current;
-      if (!el || disabled) return;
-      function focusNow() {
-        if (!el) return;
-        el.focus();
-        const end = el.value.length;
-        try {
-          el.setSelectionRange(end, end);
-        } catch {
-          /* iOS number fields can reject selection */
-        }
-      }
-      focusNow();
-      const t = window.setTimeout(focusNow, 80);
-      return function () {
-        window.clearTimeout(t);
-      };
-    },
-    [disabled, draftKey],
-  );
-
-  function submit() {
-    if (disabled) return;
-    const n = numericSubmitValue(value);
-    if (n === null) {
-      focusInput();
-      return;
-    }
-    onSubmit(n);
-  }
+  const parsed = numericSubmitValue(value);
+  const valid = parsed !== null && Number.isInteger(parsed) && parsed >= min && parsed <= max;
+  // Answers are never negative, and the digit keypad has no minus key.
+  const lowest = Math.max(0, min);
 
   function onForm(e: FormEvent) {
     e.preventDefault();
-    submit();
+    if (disabled || !valid) return;
+    onSubmit(parsed);
   }
 
   return (
-    <form
-      className="numeric-answer"
-      data-testid="numeric-answer"
-      onSubmit={onForm}
-      onPointerDown={function () {
-        focusInput();
-      }}
-    >
-      <input
-        ref={inputRef}
-        className="input"
-        data-testid="numeric-input"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        inputMode="decimal"
-        enterKeyHint="send"
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        autoFocus
-        disabled={disabled}
-      />
-      <button className="btn" data-testid="submit-answer" disabled={disabled || !canSubmit} type="submit">
-        Enviar
-      </button>
+    <form data-testid="numeric-answer" onSubmit={onForm}>
+      <div className="numeric-answer">
+        <input
+          className="input"
+          data-testid="numeric-input"
+          value={value}
+          onChange={(e) => setValue(e.target.value.replace(/\D/g, ""))}
+          type="text"
+          inputMode="numeric"
+          pattern="[0-9]*"
+          maxLength={3}
+          enterKeyHint="send"
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          aria-label="A tua resposta"
+          disabled={disabled}
+        />
+        <button className="btn" data-testid="submit-answer" disabled={disabled || !valid} type="submit">
+          Enviar
+        </button>
+      </div>
+      {value !== "" && !valid ? (
+        <p role="alert">
+          Escolhe um número entre {lowest} e {max}.
+        </p>
+      ) : null}
     </form>
   );
 }
