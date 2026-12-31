@@ -230,4 +230,20 @@ Rounds 1–4 easy, 5–10 medium, 11–14 hard. Generators take `difficulty: 1|2
 
 **Decision:** The Worker allows 200 socket upgrades per IP per 10 minutes. A 10-create cap on every connect blocked normal lobby joins and reconnects.
 
+---
+
+## D24. Host reclaim after Worker restart
+
+**Decision:** Room snapshots keep `hostKeyHash`. After a restart the host phone reconnects with the `hostKey` already in `localStorage`. No new QR is required unless the host lost that key.
+
+**Trade-off:** The TV cannot redraw the original host QR after restart, because the raw key is not stored. Reissue remains available.
+
+---
+
+## D25. Static `/tv-lite.html` fallback
+
+**Decision:** Next.js 16 client chunks still contain `?.` and `??`, which Chromium 69 cannot parse. `/tv` stays the default. Older TV browsers can open `/tv-lite.html`, a static ES5 page with native WebSocket and no React runtime.
+
+**Trade-off:** Lite TV shows the join URL and host URL as text instead of QR codes.
+
 **Trade-off:** Weaker squat protection vs a playable 8–20 phone room.
