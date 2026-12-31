@@ -52,8 +52,11 @@ describe("room lifecycle", () => {
     const payload = priv.answer ?? priv.correctId ?? 1;
     await room.handle("p1", intent("SUBMIT_ANSWER", { payload }));
     expect(room.room!.phase).toBe("REVEAL");
-    const revealed = room.viewFor("p1") as { round: { reveal?: unknown } };
+    const revealed = room.viewFor("p1") as { round: { reveal?: unknown; answers?: unknown[] } };
     expect(revealed.round.reveal).toBeTruthy();
+    expect(revealed.round.answers && revealed.round.answers.length).toBeGreaterThan(0);
+    const tvReveal = room.viewFor("tv") as { round: { answers?: unknown[] } };
+    expect(tvReveal.round.answers && tvReveal.round.answers.length).toBeGreaterThan(0);
 
     room.disconnect("p1");
     room.connect("p1b");
@@ -85,6 +88,33 @@ describe("room lifecycle", () => {
     room.connect("h");
     const res = await room.handle("h", intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: "nope" }));
     expect(res.events[0]?.event).toMatchObject({ type: "ERROR", code: "UNAUTHORIZED" });
+  });
+
+  it("restores host control from a snapshot using the stored hostKey hash", async () => {
+    const { room, welcome } = await boot();
+    room.connect("h");
+    await room.handle("h", intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey }));
+    const snap = room.snapshot();
+    expect(snap).toBeTruthy();
+    expect(JSON.stringify(snap)).not.toContain(welcome.hostKey);
+
+    const restored = new Room("K7QM", { now: () => 1_000_000, shortGame: true });
+    restored.restore(snap!);
+    restored.connect("tv2");
+    const tvHello = await restored.handle("tv2", intent("HELLO", { role: "tv", roomCode: "K7QM", tvKey: welcome.tvKey }));
+    expect(tvHello.events.some((e) => e.event.type === "WELCOME")).toBe(true);
+    restored.connect("h2");
+    const hostHello = await restored.handle(
+      "h2",
+      intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey }),
+    );
+    expect(hostHello.events.some((e) => e.event.type === "ERROR")).toBe(false);
+    restored.connect("p1");
+    await restored.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
+    await restored.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "raposa" }));
+    const started = await restored.handle("h2", intent("HOST_ACTION", { action: "START" }));
+    expect(started.events.some((e) => e.event.type === "ERROR")).toBe(false);
+    expect(restored.room!.phase).toBe("ROUND_INTRO");
   });
 
   it("caps the room at 20 players", async () => {
