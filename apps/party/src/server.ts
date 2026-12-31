@@ -6,6 +6,7 @@ import type { InternalRoom } from "./state.js";
 interface Env {
   ALLOWED_ORIGINS: string;
   QUIZ_SHORT_GAME?: string;
+  COMMIT_SHA?: string;
 }
 
 export class QuizRoom extends Server<Env> {
@@ -14,7 +15,7 @@ export class QuizRoom extends Server<Env> {
 
   async onStart() {
     const code = normalizeRoomCode(this.name);
-    this.game = new Room(code, { shortGame: this.env.QUIZ_SHORT_GAME === "1" });
+    this.game = new Room(code, { shortGame: this.env.QUIZ_SHORT_GAME === "1", commit: this.env.COMMIT_SHA });
     const stored = await this.ctx.storage.get<InternalRoom>("room");
     if (stored) {
       this.game.restore(stored);
@@ -56,7 +57,7 @@ export class QuizRoom extends Server<Env> {
       if (!isRoomCode(code)) {
         this.game = new Room(code);
       } else {
-        this.game = new Room(code, { shortGame: this.env.QUIZ_SHORT_GAME === "1" });
+        this.game = new Room(code, { shortGame: this.env.QUIZ_SHORT_GAME === "1", commit: this.env.COMMIT_SHA });
       }
     }
     return this.game;

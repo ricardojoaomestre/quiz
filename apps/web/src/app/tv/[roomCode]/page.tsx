@@ -266,6 +266,11 @@ export default function TvRoomPage() {
             <div className="tv-lobby-copy">
               <h2>À espera do anfitrião</h2>
               <p className="tv-join">{joinUrl ? "Entra em " + joinUrl.replace(/^https?:\/\//, "") : "A preparar o código…"}</p>
+              {view ? (
+                <p className="tv-version" data-testid="tv-version">
+                  web {process.env.NEXT_PUBLIC_COMMIT_SHA || "desconhecido"} · servidor {view.serverCommit || "desconhecido"}
+                </p>
+              ) : null}
             </div>
           </div>
         ) : null}

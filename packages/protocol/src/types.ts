@@ -124,6 +124,8 @@ export interface TvView extends BaseView {
   hostQrVisible: boolean;
   hostKey?: string;
   joinPath: string;
+  /** Commit the party server was deployed from. */
+  serverCommit?: string;
 }
 
 export interface PlayerView extends BaseView {

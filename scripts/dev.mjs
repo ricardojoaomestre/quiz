@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 
 const children = [];
 
@@ -28,5 +28,8 @@ function shutdown(code = 0) {
 process.on("SIGINT", () => shutdown(0));
 process.on("SIGTERM", () => shutdown(0));
 
-run("party", "pnpm", ["--filter", "@quiz/party", "dev"]);
+const git = spawnSync("git", ["rev-parse", "--short=7", "HEAD"], { encoding: "utf8" });
+const commit = git.status === 0 ? git.stdout.trim() : "";
+
+run("party", "pnpm", ["--filter", "@quiz/party", "dev", "--var", `COMMIT_SHA:${commit}`]);
 run("web", "pnpm", ["--filter", "@quiz/web", "dev"]);
