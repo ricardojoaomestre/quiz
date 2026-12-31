@@ -33,10 +33,11 @@ export const reaction: ChallengeModule<
     if (!payload || typeof payload !== "object") return { error: "INVALID_ANSWER" };
     const body = payload as { reactionMs?: unknown; falseStart?: unknown };
     const reactionMs = Number(body.reactionMs);
-    const falseStart = Boolean(body.falseStart);
+    let falseStart = Boolean(body.falseStart);
     if (!falseStart && (!Number.isFinite(reactionMs) || reactionMs < 0 || reactionMs > 3000)) {
       return { error: "INVALID_ANSWER" };
     }
+    if (!falseStart && reactionMs < 100) falseStart = true;
     return { reactionMs: falseStart ? 0 : reactionMs, falseStart };
   },
   score(_priv, answer, timing) {

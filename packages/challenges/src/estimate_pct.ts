@@ -10,7 +10,7 @@ export interface EstimatePrivate {
 
 export const estimatePct: ChallengeModule<
   EstimatePrivate,
-  { prompt: string; filled: number; total: number; dots: boolean[] },
+  { prompt: string; dots: boolean[] },
   { kind: "slider"; prompt: string; min: number; max: number },
   number
 > = {
@@ -23,7 +23,7 @@ export const estimatePct: ChallengeModule<
     const dots = Array.from({ length: total }, (_, i) => i < filled);
     return {
       private: { percent, filled, total },
-      tv: { prompt: "Que percentagem está preenchida?", filled, total, dots: rng.shuffle(dots) },
+      tv: { prompt: "Que percentagem está preenchida?", dots: rng.shuffle(dots) },
       phone: { kind: "slider", prompt: "A tua estimativa (%)", min: 0, max: 100 },
       introMs: TIMERS_MS.ROUND_INTRO,
       answerMs: TIMERS_MS.estimate_pct,

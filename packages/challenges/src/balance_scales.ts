@@ -47,27 +47,48 @@ export function uniqueSolution(objects: string[], scales: ScaleRow[]): Record<st
   return found.length === 1 ? (found[0] as Record<string, number>) : null;
 }
 
-function makeScales(objects: string[], weights: Record<string, number>, rng: Rng, difficulty: 1 | 2 | 3): ScaleRow[] {
-  const rows: ScaleRow[] = objects.map((obj) => ({
-    left: { items: [obj], grams: 0 },
-    right: { items: [], grams: weights[obj] ?? 1 },
-  }));
-  if (difficulty >= 2 && objects.length >= 2) {
-    const a = objects[0] as string;
-    const b = objects[1] as string;
-    rows.push({
-      left: { items: [a, b], grams: 0 },
-      right: { items: [], grams: (weights[a] ?? 0) + (weights[b] ?? 0) },
-    });
+export function targetShownAlone(scales: ScaleRow[], ask: string): boolean {
+  return scales.some((row) => {
+    const leftOnly = row.left.items.length === 1 && row.left.items[0] === ask && row.left.grams === 0;
+    const rightOnly = row.right.items.length === 1 && row.right.items[0] === ask && row.right.grams === 0;
+    const otherIsGrams = (side: ScaleSide) => side.items.length === 0;
+    return (leftOnly && otherIsGrams(row.right)) || (rightOnly && otherIsGrams(row.left));
+  });
+}
+
+function comboSide(objects: string[], weights: Record<string, number>, rng: Rng, avoidAlone?: string): ScaleSide {
+  const count = Math.min(objects.length, rng.int(2, Math.min(3, objects.length)));
+  let items = rng.shuffle(objects).slice(0, count);
+  if (avoidAlone && items.length === 1 && items[0] === avoidAlone) {
+    items = [objects.find((o) => o !== avoidAlone) || objects[0]!, avoidAlone];
   }
-  if (difficulty >= 3 && objects.length >= 3) {
-    const a = objects[0] as string;
-    const c = objects[2] as string;
-    const extra = rng.int(0, 2);
-    rows.push({
-      left: { items: [a, c], grams: extra },
-      right: { items: [objects[1] as string], grams: (weights[a] ?? 0) + (weights[c] ?? 0) + extra - (weights[objects[1] as string] ?? 0) },
-    });
+  return { items, grams: rng.int(0, 2) };
+}
+
+function balanceRow(left: ScaleSide, weights: Record<string, number>, rightItems: string[]): ScaleRow {
+  const leftTotal = sideWeight(left, weights);
+  const rightBase = rightItems.reduce((sum, item) => sum + (weights[item] ?? 0), 0);
+  if (rightBase <= leftTotal) {
+    return { left, right: { items: rightItems, grams: leftTotal - rightBase } };
+  }
+  return {
+    left: { items: left.items, grams: left.grams + (rightBase - leftTotal) },
+    right: { items: rightItems, grams: 0 },
+  };
+}
+
+function makeScales(objects: string[], weights: Record<string, number>, rng: Rng, ask: string): ScaleRow[] {
+  const rows: ScaleRow[] = [];
+  const others = objects.filter((o) => o !== ask);
+  const partner = others[0] || objects[0]!;
+  rows.push(balanceRow({ items: [ask, partner], grams: 0 }, weights, [partner, partner]));
+  for (let i = 0; i < objects.length; i++) {
+    const left = comboSide(objects, weights, rng, ask);
+    const rightItems = rng.shuffle(objects).slice(0, rng.int(1, Math.min(2, objects.length)));
+    if (rightItems.length === 1 && rightItems[0] === ask && left.items.length === 0) {
+      rightItems.push(partner);
+    }
+    rows.push(balanceRow(left, weights, rightItems));
   }
   return rng.shuffle(rows);
 }
@@ -82,10 +103,20 @@ export const balanceScales: ChallengeModule<
   generate(input, rng) {
     const count = input.difficulty === 1 ? 2 : input.difficulty === 2 ? 3 : 4;
     const objects = OBJECTS.slice(0, count);
-    const weights: Record<string, number> = {};
-    for (const obj of objects) weights[obj] = rng.int(1, 9);
-    const scales = makeScales(objects, weights, rng, input.difficulty);
-    const ask = rng.pick(objects);
+    let weights: Record<string, number> = {};
+    let scales: ScaleRow[] = [];
+    let ask = objects[0] as string;
+    for (let attempt = 0; attempt < 80; attempt++) {
+      weights = {};
+      for (const obj of objects) weights[obj] = rng.int(1, 9);
+      ask = rng.pick(objects);
+      scales = makeScales(objects, weights, rng, ask);
+      const solved = uniqueSolution(objects, scales);
+      if (solved && !targetShownAlone(scales, ask)) {
+        weights = solved;
+        break;
+      }
+    }
     const answer = weights[ask] ?? 1;
     return {
       private: { objects, weights, ask, answer, scales },
