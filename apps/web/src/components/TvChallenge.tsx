@@ -109,7 +109,17 @@ function ColourGrid({ size, cells }: { size: number; cells: string[] }) {
         return (
           <g key={i}>
             <rect x={x + 0.4} y={y + 0.4} width={cell - 0.8} height={cell - 0.8} fill={fill} />
-            <text x={x + cell / 2} y={y + cell / 2 + 1.2} textAnchor="middle" fontSize={Math.max(3, cell / 4)} fill="#fff">
+            <rect
+              x={x + cell / 2 - cell / 5}
+              y={y + cell / 2 - cell / 5}
+              width={cell / 2.5}
+              height={cell / 2.5}
+              rx={0.6}
+              fill="#fff"
+              stroke="#111"
+              strokeWidth={0.25}
+            />
+            <text x={x + cell / 2} y={y + cell / 2 + 1.1} textAnchor="middle" fontSize={Math.max(3, cell / 4)} fill="#111">
               {i + 1}
             </text>
           </g>

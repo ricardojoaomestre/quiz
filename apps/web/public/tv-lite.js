@@ -13,6 +13,7 @@
   var memoryIndex = -1;
   var memoryRound = -1;
   var tickTimer = null;
+  var clockOffset = 0;
 
   function $(id) {
     return document.getElementById(id);
@@ -95,7 +96,12 @@
       } catch (_err) {
         return;
       }
+      if (data.type === "CLOCK_PONG") {
+        clockOffset = data.serverNow - Date.now();
+      }
       if (data.type === "WELCOME") {
+        clockOffset = data.serverNow - Date.now();
+        send({ type: "CLOCK_PING", t0: Date.now() });
         if (data.tvKey) {
           tvKey = data.tvKey;
           storeSet("quiz:tv:" + roomCode, tvKey);
@@ -275,11 +281,20 @@
         (oddIndex === i ? "#ffd54f" : "none") +
         "'></rect>";
       html +=
+        "<rect x='" +
+        (x + cell / 2 - cell / 5) +
+        "' y='" +
+        (y + cell / 2 - cell / 5) +
+        "' width='" +
+        cell / 2.5 +
+        "' height='" +
+        cell / 2.5 +
+        "' fill='#fff' stroke='#111'></rect>" +
         "<text x='" +
         (x + cell / 2) +
         "' y='" +
         (y + cell / 2) +
-        "' text-anchor='middle' fill='#fff' font-size='4'>" +
+        "' text-anchor='middle' fill='#111' font-size='4'>" +
         (i + 1) +
         "</text>";
     }
@@ -348,7 +363,7 @@
       html += "<div class='code'>" + esc(label) + "</div>";
     }
     if (round.type === "reaction") {
-      var green = round.goAt && Date.now() >= round.goAt;
+      var green = round.goAt && Date.now() + clockOffset >= round.goAt;
       html += "<div style='width:280px;height:180px;margin:16px auto;background:" + (green ? "#2e7d32" : "#b71c1c") + "'></div>";
     }
     if (round.type === "trivia") {
@@ -460,7 +475,7 @@
         "'><div>" +
         list[i].avatarId +
         "</div><div>" +
-        (list[i].nickname || "…") +
+        esc(list[i].nickname || "…") +
         "</div><div>" +
         list[i].score +
         "</div></div>";

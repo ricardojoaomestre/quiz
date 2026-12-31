@@ -105,7 +105,17 @@ function ColourReveal({ size, cells, oddIndex }: { size: number; cells: string[]
               stroke={i === oddIndex ? "#ffd54f" : "none"}
               strokeWidth={i === oddIndex ? 1.4 : 0}
             />
-            <text x={x + cell / 2} y={y + cell / 2 + 1.2} textAnchor="middle" fontSize={Math.max(3, cell / 4)} fill="#fff">
+            <rect
+              x={x + cell / 2 - cell / 5}
+              y={y + cell / 2 - cell / 5}
+              width={cell / 2.5}
+              height={cell / 2.5}
+              rx={0.6}
+              fill="#fff"
+              stroke="#111"
+              strokeWidth={0.25}
+            />
+            <text x={x + cell / 2} y={y + cell / 2 + 1.1} textAnchor="middle" fontSize={Math.max(3, cell / 4)} fill="#111">
               {i + 1}
             </text>
           </g>
