@@ -6,13 +6,22 @@
     <title>Quiz de festa — TV</title>
     <style>
       html, body { margin: 0; padding: 0; background: #F7F8FC; color: #0F172A; font-family: "Trebuchet MS", Arial, Helvetica, sans-serif; }
-      .tv { height: 100vh; overflow: hidden; padding: 5vh 5vw; }
+      .tv { box-sizing: border-box; height: 100vh; overflow: hidden; padding: 5vh 5vw; }
       .tv-start { text-align: center; padding-top: 18vh; }
       h1 { font-size: 7vw; margin: 0 0 2vh; }
       h2 { font-size: 3.2vw; }
       .code { font-size: 8vw; letter-spacing: 0.16em; font-weight: bold; }
       .code-badge { display: inline-block; font-size: 1.4vw; letter-spacing: 0.12em; font-weight: 700; color: #94A3B8; border: 1.5px solid #E2E8F0; border-radius: 999px; padding: 0.4vh 0.8vw; background: #fff; }
       .prompt { font-size: 3.2vw; }
+      .lobby-lite { margin-top: 0.8vh; }
+      .qr-row, .lobby-copy { display: inline-block; vertical-align: middle; }
+      .lobby-copy { width: 34vw; margin-left: 1.6vw; }
+      .qr { display: inline-block; vertical-align: top; margin: 0 1.2vw 0 0; padding: 0.6vw; background: #fff; border: 1.5px solid #E2E8F0; text-align: center; }
+      .qr img { display: block; width: 16vw; height: 16vw; }
+      .qr-big img { width: 24vw; height: 24vw; }
+      .qr-label { margin-top: 0.5vh; font-size: 1.8vw; font-weight: 700; }
+      .lobby-copy h2 { margin: 0 0 0.6vh; }
+      .join-url { margin: 0; font-size: 3.6vw; font-weight: 700; line-height: 1.2; }
       .round-lite { font-size: 2.6vw; font-weight: 700; margin: 0 0 1.2vh; }
       .next-up-lite { text-align: center; padding-top: 8vh; }
       .next-up-lite h2 { font-size: 5.4vw; margin: 1vh 0; }
