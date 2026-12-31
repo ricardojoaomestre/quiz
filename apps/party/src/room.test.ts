@@ -243,6 +243,34 @@ describe("room lifecycle", () => {
     expect(view.round.lockedIn.length).toBe(1);
   });
 
+  it("reattaches a disconnected player from a valid session token", async () => {
+    const { room } = await boot();
+    room.connect("p1");
+    const join = await room.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
+    const welcome = join.events.find((e) => e.event.type === "WELCOME")?.event as { sessionToken: string; playerId: string };
+    await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "cobalt-none" }));
+    room.disconnect("p1");
+    expect(room.room!.players[welcome.playerId]?.connected).toBe(false);
+    room.connect("p1b");
+    const again = await room.handle("p1b", intent("HELLO", { role: "player", roomCode: "K7QM", sessionToken: welcome.sessionToken }));
+    const resumed = again.events.find((e) => e.event.type === "WELCOME")?.event as { playerId: string; sessionToken: string };
+    expect(resumed.playerId).toBe(welcome.playerId);
+    expect(resumed.sessionToken).toBe(welcome.sessionToken);
+    expect(Object.keys(room.room!.players)).toHaveLength(1);
+    expect(room.room!.players[welcome.playerId]?.connected).toBe(true);
+    expect((room.viewFor("p1b") as { you: { nickname: string } }).you.nickname).toBe("Ana");
+  });
+
+  it("rejects an unknown session token instead of creating a second player", async () => {
+    const { room } = await boot();
+    room.connect("p1");
+    await room.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
+    room.connect("p2");
+    const bad = await room.handle("p2", intent("HELLO", { role: "player", roomCode: "K7QM", sessionToken: "nope" }));
+    expect(bad.events[0]?.event).toMatchObject({ type: "ERROR", code: "UNAUTHORIZED" });
+    expect(Object.keys(room.room!.players)).toHaveLength(1);
+  });
+
   it("lets a kicked nickname join again as a new seat", async () => {
     const { room, welcome } = await boot();
     room.connect("h");

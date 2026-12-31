@@ -14,7 +14,8 @@ import { StageBackground } from "@/components/StageBackground";
 import { phoneResultLine } from "@/lib/results";
 import { setMuted } from "@/lib/sound";
 import { draftStorageKey } from "@/lib/drafts";
-import { clearStore, emitQuiz, readStore, storageKey } from "@/lib/party";
+import { emitQuiz } from "@/lib/party";
+import { clearPlayerSession, readPlayerSession, writePlayerSession } from "@/lib/playerSession";
 import { connectRoom, type SocketHandle } from "@/lib/socket";
 
 export default function PlayPage() {
@@ -45,18 +46,22 @@ export default function PlayPage() {
 
   useEffect(
     function () {
-      const token = readStore(storageKey("session", roomCode));
+      const token = readPlayerSession(roomCode);
       if (!token) {
         router.replace("/j/" + roomCode);
         return;
       }
       const box: { handle?: SocketHandle } = {};
       const hello = function () {
-        if (box.handle) box.handle.send({ type: "HELLO", role: "player", roomCode: roomCode, sessionToken: token });
+        const current = readPlayerSession(roomCode);
+        if (box.handle && current) box.handle.send({ type: "HELLO", role: "player", roomCode: roomCode, sessionToken: current });
       };
       box.handle = connectRoom(
         roomCode,
         function (event: ServerEvent) {
+          if (event.type === "WELCOME" && event.sessionToken) {
+            writePlayerSession(roomCode, event.sessionToken);
+          }
           if (event.type === "STATE") {
             const next = event.view as PlayerView;
             setView(next);
@@ -66,12 +71,12 @@ export default function PlayPage() {
           if (event.type === "ERROR") {
             setError(event.message);
             if (event.code === "UNAUTHORIZED") {
-              clearStore(storageKey("session", roomCode));
+              clearPlayerSession(roomCode);
               router.replace("/j/" + roomCode + "?msg=rejoin");
             }
           }
           if (event.type === "KICKED") {
-            clearStore(storageKey("session", roomCode));
+            clearPlayerSession(roomCode);
             router.replace("/j/" + roomCode + "?msg=kicked");
           }
         },

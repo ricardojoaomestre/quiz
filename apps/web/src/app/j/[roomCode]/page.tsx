@@ -7,7 +7,7 @@ import { makeAvatar, type MascotAccessory, type MascotColor } from "@/lib/mascot
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { clearStore, readStore, storageKey, writeStore } from "@/lib/party";
+import { clearPlayerSession, readPlayerSession, writePlayerSession } from "@/lib/playerSession";
 import { connectRoom } from "@/lib/socket";
 
 function JoinRoomInner() {
@@ -27,29 +27,39 @@ function JoinRoomInner() {
         : "",
   );
   const [status, setStatus] = useState("");
+  const [resuming, setResuming] = useState(true);
   const joining = useRef(false);
   const joinSock = useRef<ReturnType<typeof connectRoom> | null>(null);
 
   useEffect(
     function () {
-      const token = readStore(storageKey("session", roomCode));
-      if (!token) return;
+      const token = readPlayerSession(roomCode);
+      if (!token) {
+        setResuming(false);
+        return;
+      }
+      setResuming(true);
       const sock = connectRoom(
         roomCode,
         function (event: ServerEvent) {
           if (event.type === "WELCOME") {
+            if (event.sessionToken) writePlayerSession(roomCode, event.sessionToken);
             router.replace("/play/" + roomCode);
           }
           if (event.type === "ERROR") {
             setError(event.message);
-            if (event.code === "UNAUTHORIZED") clearStore(storageKey("session", roomCode));
+            if (event.code === "UNAUTHORIZED") {
+              clearPlayerSession(roomCode);
+              setResuming(false);
+            }
           }
         },
         function (s) {
           setStatus(s === "open" ? "Ligado" : "A religar…");
         },
         function () {
-          sock.send({ type: "HELLO", role: "player", roomCode: roomCode, sessionToken: token });
+          const current = readPlayerSession(roomCode) || token;
+          sock.send({ type: "HELLO", role: "player", roomCode: roomCode, sessionToken: current });
         },
       );
       return function () {
@@ -67,13 +77,18 @@ function JoinRoomInner() {
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (joining.current) return;
+    if (joining.current || resuming) return;
+    const existing = readPlayerSession(roomCode);
+    if (existing) {
+      setResuming(true);
+      return;
+    }
     joining.current = true;
     const sock = connectRoom(
       roomCode,
       function (event: ServerEvent) {
         if (event.type === "WELCOME" && event.sessionToken) {
-          writeStore(storageKey("session", roomCode), event.sessionToken);
+          writePlayerSession(roomCode, event.sessionToken);
           sock.send({ type: "SET_PROFILE", nickname: nickname, avatarId: avatarId });
         }
         if (event.type === "STATE") {
@@ -89,7 +104,7 @@ function JoinRoomInner() {
         }
         if (event.type === "KICKED") {
           joining.current = false;
-          clearStore(storageKey("session", roomCode));
+          clearPlayerSession(roomCode);
           setError(event.reason);
         }
       },
@@ -105,9 +120,12 @@ function JoinRoomInner() {
     <main className="page phone">
       <StageBackground />
       <p className="phone-kicker">Sala {roomCode}</p>
-      <h1>Escolhe a tua personagem</h1>
+      <h1>{resuming ? "A voltar à sala…" : "Escolhe a tua personagem"}</h1>
       {status ? <p className="phone-kicker">{status}</p> : null}
       {error ? <div className="banner">{error}</div> : null}
+      {resuming ? (
+        <p className="phone-prompt">A retomar o teu lugar.</p>
+      ) : (
       <form onSubmit={onSubmit} className="join-form">
         <input
           className="input"
@@ -125,6 +143,7 @@ function JoinRoomInner() {
           </button>
         </div>
       </form>
+      )}
     </main>
   );
 }

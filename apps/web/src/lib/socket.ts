@@ -28,6 +28,7 @@ interface SharedSocket {
   pingTimer: number;
   closeTimer: number | null;
   onOnline: () => void;
+  onWake: () => void;
 }
 
 const sharedByRoom = new Map<string, SharedSocket>();
@@ -60,6 +61,8 @@ function destroy(shared: SharedSocket) {
   window.clearInterval(shared.pingTimer);
   for (let i = 0; i < shared.pingTimeouts.length; i++) window.clearTimeout(shared.pingTimeouts[i]);
   window.removeEventListener("online", shared.onOnline);
+  window.removeEventListener("pageshow", shared.onWake);
+  document.removeEventListener("visibilitychange", shared.onWake);
   shared.socket.close();
   if (sharedByRoom.get(shared.roomCode) === shared) sharedByRoom.delete(shared.roomCode);
 }
@@ -86,6 +89,7 @@ function createShared(roomCode: string): SharedSocket {
     pingTimer: 0,
     closeTimer: null,
     onOnline: function () {},
+    onWake: function () {},
   };
 
   shared.onOnline = function () {
@@ -93,7 +97,20 @@ function createShared(roomCode: string): SharedSocket {
     if (socket.readyState === socket.OPEN) return;
     socket.reconnect();
   };
+  shared.onWake = function () {
+    if (shared.closed) return;
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+    if (socket.readyState !== socket.OPEN) {
+      socket.reconnect();
+      return;
+    }
+    shared.listeners.forEach(function (listener) {
+      if (listener.onOpen) listener.onOpen();
+    });
+  };
   window.addEventListener("online", shared.onOnline);
+  window.addEventListener("pageshow", shared.onWake);
+  document.addEventListener("visibilitychange", shared.onWake);
 
   socket.addEventListener("open", function () {
     shared.listeners.forEach(function (listener) {
