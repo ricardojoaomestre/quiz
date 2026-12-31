@@ -173,6 +173,38 @@ test("each client keeps one party socket and never shows RATE_LIMITED", async ({
   await expect.poll(() => openPartySockets(playSockets).length).toBe(1);
 });
 
+test("closing the phone tab and reopening the join link resumes the same player", async ({ browser }) => {
+  const tv = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
+  await tv.goto("/tv");
+  await tv.getByTestId("tv-start").click();
+  await expect(tv.getByTestId("room-code")).toBeVisible({ timeout: 20_000 });
+  const roomCode = (await tv.getByTestId("room-code").innerText()).trim();
+  const hostKey = await tv.evaluate((code) => window.localStorage.getItem("quiz:host-preview:" + code), roomCode);
+  const host = await (await browser.newContext()).newPage();
+  await host.goto("/h/" + roomCode + "?k=" + hostKey);
+
+  const phoneCtx = await browser.newContext();
+  const phone = await phoneCtx.newPage();
+  await phone.goto("/j/" + roomCode);
+  await phone.getByTestId("nickname").fill("Ana");
+  await phone.getByTestId("join-submit").click();
+  await expect(phone.getByTestId("play-page")).toBeVisible();
+  await expect(phone.getByText("Ana")).toBeVisible();
+  const token = await phone.evaluate((code) => window.localStorage.getItem("quiz:session:" + code), roomCode);
+  expect(token).toBeTruthy();
+  await phone.close();
+
+  const again = await phoneCtx.newPage();
+  await again.goto("/j/" + roomCode);
+  await expect(again.getByTestId("play-page")).toBeVisible({ timeout: 15_000 });
+  await expect(again.getByText("Ana")).toBeVisible();
+  await expect(again.getByTestId("nickname")).toHaveCount(0);
+  await expect(host.getByText("Ana")).toBeVisible();
+  await expect(host.getByRole("button", { name: "Expulsar" })).toHaveCount(1);
+  const resumed = await again.evaluate((code) => window.localStorage.getItem("quiz:session:" + code), roomCode);
+  expect(resumed).toBe(token);
+});
+
 test("kicked player can rejoin with a new seat", async ({ browser }) => {
   const tv = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
   await tv.goto("/tv");
