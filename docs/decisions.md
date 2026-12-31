@@ -1,0 +1,195 @@
+# Decision log (ADR-style)
+
+Concise record of architecture choices for v1. Product decisions from Ricardo stay unless listed as an open question in [architecture.md](./architecture.md). Implementation defaults below were chosen so agents can ship tonight without waiting.
+
+Format: **decision** — context — alternatives — trade-off.
+
+---
+
+## D1. Room server: PartyServer on Cloudflare, not hosted PartyKit
+
+**Decision:** One Durable Object per room code, implemented with **PartyServer** (`partyserver` / `partysocket`), deployed with Wrangler to Ricardo’s Cloudflare account.
+
+**Context:** Alignment named “PartyKit room server on Ricardo’s Cloudflare account”. Hosted PartyKit and `npx partykit deploy` shut down on 23 Oct 2026. PartyServer is the maintained successor with the same room/WebSocket model.
+
+**Alternatives:** Raw Durable Objects (more boilerplate); Node + Socket.IO on Fly/Railway (always-on process, extra host); Supabase Realtime (not a server-authoritative game loop); Vercel WebSockets (duration caps, no sticky memory).
+
+**Trade-off:** Wrangler/DO learning curve vs a platform that can no longer deploy. Confirm Cloudflare credentials (open question 1).
+
+---
+
+## D2. Keep the Vercel + Cloudflare split
+
+**Decision:** Next.js UI on Vercel; authoritative sockets on Cloudflare.
+
+**Context:** Vercel can now accept WebSockets, but connections die at function max duration and are not a shared in-memory room. A 15-minute game with reconnecting phones needs a sticky actor.
+
+**Alternatives:** Host everything on Cloudflare (Pages + Worker) — fewer vendors, but alignment chose Vercel for the frontend.
+
+**Trade-off:** Two deploy targets and CORS/env wiring vs fighting Vercel’s connection model.
+
+---
+
+## D3. Generated challenges as the core, trivia as seasoning
+
+**Decision:** Seven seedable challenge modules + a small static pt-PT trivia pack.
+
+**Context:** Pivot from a static question bank so games do not repeat across a night.
+
+**Alternatives:** Only trivia (repeats, content grind); runtime AI questions (latency, cost, moderation, not agreed).
+
+**Trade-off:** Engineering time on generators vs writing hundreds of questions. Tests pin seeds.
+
+---
+
+## D4. SVG on the TV, no photos, no runtime AI
+
+**Decision:** Server generates params; TV renders SVG; phones get input specs.
+
+**Alternatives:** Photos (licensing, load, colour); canvas-only; per-phone visuals.
+
+**Trade-off:** Less pictorial richness vs instant loads and identical stimulus. Odd-colour-out **must** be TV-side (phone calibration). See open questions 3–4.
+
+---
+
+## D5. No runtime AI
+
+**Decision:** All v1 content is procedural or static JSON.
+
+**Trade-off:** Less “magic” copy vs predictable latency, offline-friendly generation, and no API keys on the party path.
+
+---
+
+## D6. Reaction timing on the phone, scored with a server window
+
+**Decision:** Clock-sync, server `goAt`, phone measures `reactionMs`, server rejects impossible reports and false starts.
+
+**Alternatives:** Server-only timing (includes network + render delay, unfair); honour client blindly (trivial cheat).
+
+**Trade-off:** Fairness on mixed phones vs a determined cheater. Acceptable for a living-room party.
+
+---
+
+## D7. Host phone remote + TV keyboard fallback
+
+**Decision:** One-time host QR with `hostKey`; host may also play; TV can reissue; keyboard shortcuts if the display has a keyboard.
+
+**Alternatives:** TV-only controls (Ricardo would need to walk to the laptop); host always plays (not agreed).
+
+**Trade-off:** Host QR leakage if photographed — mitigated by hide-after-claim and reissue.
+
+---
+
+## D8. No application database
+
+**Decision:** In-memory DO state + snapshot to DO storage for crash restore. No Postgres/Redis.
+
+**Alternatives:** Persist games for history (parked).
+
+**Trade-off:** A 30-minute empty room disappears; tonight’s party does not need accounts or GDPR-heavy storage.
+
+---
+
+## D9. Monorepo: `apps/web`, `apps/party`, `packages/protocol|challenges|trivia`
+
+**Decision:** pnpm workspaces as above.
+
+**Alternatives:** Single Next app + API routes (cannot host the room actor); two repos (slows shared types).
+
+**Trade-off:** Workspace setup once vs parallel agents colliding in one `src/` tree.
+
+---
+
+## D10. Scoring formula (default)
+
+**Decision:**
+
+```
+points = round(1000 * accuracy + 400 * accuracy * speed)
+speed  = remainingMs / durationMs
+```
+
+Accuracy mappings per type are in architecture §13. No negative scores, no streaks in v1.
+
+**Alternatives:** Kahoot-style 0–1000 speed-only; placement points; wager multipliers (parked).
+
+**Trade-off:** Simple to explain on the TV vs richer catch-up mechanics later.
+
+---
+
+## D11. Timer lengths (default)
+
+| Slice | Duration |
+| --- | --- |
+| `ROUND_INTRO` | 3s |
+| Count objects | 20s |
+| Balance scales | 25s |
+| Speed math | 12s |
+| Reaction | 2–5s wait + 3s window |
+| Memory | playback + 15s input |
+| Odd colour | 12s |
+| Estimate % | 15s |
+| Trivia | 15s |
+| `REVEAL` | 6s |
+| `LEADERBOARD` | 5s |
+| `PODIUM` | until host |
+
+Host skip/next can cut reveal and leaderboard short. Pause freezes the active timer.
+
+**Trade-off:** 14 rounds × (~3+15+6+5)s ≈ 7 minutes of overhead + answering ≈ 12–15 minutes total.
+
+---
+
+## D12. Difficulty curve (default)
+
+Rounds 1–4 easy, 5–10 medium, 11–14 hard. Generators take `difficulty: 1|2|3`.
+
+**Trade-off:** Predictable party arc vs per-player adaptive difficulty (too much for v1).
+
+---
+
+## D13. 14-round playlist
+
+**Decision:** 14 rounds, all 7 generated types at least once, 3 trivia, no type more than twice, no immediate repeat.
+
+**Trade-off:** Fits ~15 minutes. Host cannot yet pick length (keeps lobby small).
+
+---
+
+## D14. Hibernation off, alarms for deadlines, storage snapshots
+
+**Decision:** v1 `hibernate: false`; phase ends via DO alarms; snapshot room JSON on phase change.
+
+**Alternatives:** Full hibernation (must serialize everything, easy to drop timers).
+
+**Trade-off:** Slightly higher DO duration cost vs lost games if the isolate sleeps.
+
+---
+
+## D15. Minimal UI + event hooks
+
+**Decision:** Functional pt-PT UI; `quiz:*` events for later animation/sound/charts. No design system until Ricardo’s style guide lands.
+
+**Trade-off:** Tonight looks plain; avoids throwaway visual work.
+
+---
+
+## D16. Preview freely, production only with approval
+
+**Decision:** Vercel previews and a preview Worker are allowed. Production deploy waits for Ricardo.
+
+---
+
+## D17. Room codes
+
+**Decision:** 4 chars from `23456789ABCDEFGHJKLMNPQRSTUVWXYZ`. Retry on collision with a live room.
+
+**Alternatives:** 6-char codes (safer, worse to type); words (locale issues).
+
+---
+
+## D18. sessionToken in localStorage
+
+**Decision:** `localStorage` (survives tab discard better than `sessionStorage` for phone lock). Bind token to room code.
+
+**Trade-off:** Token remains on a shared phone until site data is cleared — acceptable without accounts.
