@@ -56,6 +56,9 @@ export default function TvCreatePage() {
         </button>
       </p>
       <p className="muted">{status}</p>
+      <p className="muted">
+        Se este ecrã falhar no browser da TV, abre <a href="/tv-lite.html">/tv-lite.html</a>.
+      </p>
     </main>
   );
 }

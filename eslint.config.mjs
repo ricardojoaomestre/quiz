@@ -14,9 +14,23 @@ export default defineConfig([
     "**/test-results/**",
     "**/coverage/**",
     "apps/web/next-env.d.ts",
+    "apps/web/public/**",
   ]),
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  {
+    files: ["apps/web/public/**/*.js"],
+    languageOptions: {
+      globals: {
+        window: "readonly",
+        document: "readonly",
+        WebSocket: "readonly",
+      },
+    },
+    rules: {
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^err$" }],
+    },
+  },
   {
     files: ["scripts/**/*.mjs"],
     languageOptions: {
