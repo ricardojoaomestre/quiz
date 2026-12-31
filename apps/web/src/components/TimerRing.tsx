@@ -1,10 +1,18 @@
-export function TimerRing({ remaining, total }: { remaining: number | null; total: number }) {
+export function TimerRing({
+  remaining,
+  total,
+  warnBelow = 5,
+}: {
+  remaining: number | null;
+  total: number;
+  warnBelow?: number;
+}) {
   if (remaining === null) return null;
   const safeTotal = Math.max(total, 1);
   const pct = Math.max(0, Math.min(1, remaining / safeTotal));
   const r = 28;
   const c = 2 * Math.PI * r;
-  const warn = remaining <= 5;
+  const warn = remaining <= warnBelow;
   return (
     <div className={"timer-ring" + (warn ? " is-warn" : "")} aria-label={remaining + " segundos"}>
       <svg viewBox="0 0 72 72">

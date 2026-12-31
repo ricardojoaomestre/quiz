@@ -7,7 +7,9 @@ import { makeAvatar, type MascotAccessory, type MascotColor } from "@/lib/mascot
 import { isMuted, setMuted, unlockAudio } from "@/lib/sound";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { NextUpSplash } from "@/components/NextUpSplash";
 import { PhoneInput } from "@/components/PhoneInput";
+import { RoundHeader } from "@/components/RoundHeader";
 import { phoneResultLine } from "@/lib/results";
 import { readStore, storageKey, writeStore } from "@/lib/party";
 import { connectRoom, type SocketHandle } from "@/lib/socket";
@@ -71,7 +73,18 @@ function HostInner() {
   const [color, setColor] = useState<MascotColor>("sunshine");
   const [accessory, setAccessory] = useState<MascotAccessory>("crown");
   const [muted, setMutedState] = useState(false);
+  const [now, setNow] = useState(Date.now());
   const avatarId = makeAvatar(color, accessory);
+  void now;
+
+  useEffect(function () {
+    const t = window.setInterval(function () {
+      setNow(Date.now());
+    }, 200);
+    return function () {
+      window.clearInterval(t);
+    };
+  }, []);
 
   useEffect(
     function () {
@@ -133,7 +146,14 @@ function HostInner() {
     <main className={"page phone host" + (showHostThumb ? " host-game" : "")} data-testid="host-page">
       <StageBackground />
       <p className="phone-kicker">Comando da sala</p>
-      <h1>Anfitrião · {roomCode}</h1>
+      {view && view.phase !== "LOBBY" ? (
+        <div className="host-title-row">
+          <h1>Anfitrião</h1>
+          <p className="phone-code-badge">{roomCode}</p>
+        </div>
+      ) : (
+        <h1>Anfitrião · {roomCode}</h1>
+      )}
       <button
         className="btn btn-secondary"
         style={{ marginBottom: 10 }}
@@ -151,9 +171,27 @@ function HostInner() {
       {error ? <div className="banner">{error}</div> : null}
       {view ? (
         <div>
-          <p className="phone-kicker">
-            {phaseLabel(view.phase)} · {view.players.length} jogadores
-          </p>
+          {view.round && view.phase !== "LOBBY" && view.phase !== "PODIUM" && view.phase !== "ROUND_INTRO" ? (
+            <RoundHeader index={view.round.index} total={view.round.total} type={view.round.type} variant="phone" />
+          ) : view.phase === "ROUND_INTRO" ? null : (
+            <p className="phone-kicker">
+              {phaseLabel(view.phase)} · {view.players.length} jogadores
+            </p>
+          )}
+          {view.phase === "ROUND_INTRO" && view.round ? (
+            <NextUpSplash
+              index={view.round.index}
+              total={view.round.total}
+              type={view.round.type}
+              remaining={
+                view.phaseEndsAt && sock
+                  ? Math.max(0, Math.ceil((view.phaseEndsAt - sock.clock.serverNow()) / 1000))
+                  : null
+              }
+              budget={5}
+              variant="phone"
+            />
+          ) : null}
           {view.phase === "LOBBY" ? (
             <div>
               <button

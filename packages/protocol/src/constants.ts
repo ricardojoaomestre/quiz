@@ -65,7 +65,7 @@ export const CLOCK_PING_RATE_LIMIT = 20;
 export const REACTION_RATE_LIMIT = 2;
 
 export const TIMERS_MS = {
-  ROUND_INTRO: 3_000,
+  ROUND_INTRO: 5_000,
   REVEAL: 6_000,
   LEADERBOARD: 5_000,
   count_objects: 20_000,
