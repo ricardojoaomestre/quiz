@@ -9,13 +9,15 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["QuizRoom"] }],
   "vars": {
     "ALLOWED_ORIGINS": "http://localhost:3000,http://127.0.0.1:3000",
+    "ALLOW_LAN_ORIGINS": "1",
     "QUIZ_SHORT_GAME": "0"
   },
   "env": {
     "preview": {
       "name": "quiz-party-preview",
       "vars": {
-        "ALLOWED_ORIGINS": "http://localhost:3000,https://*.vercel.app",
+        "ALLOWED_ORIGINS": "http://localhost:3000,http://127.0.0.1:3000,https://*.vercel.app",
+        "ALLOW_LAN_ORIGINS": "0",
         "QUIZ_SHORT_GAME": "0"
       }
     },
@@ -23,6 +25,7 @@
       "name": "quiz-party",
       "vars": {
         "ALLOWED_ORIGINS": "https://example.com",
+        "ALLOW_LAN_ORIGINS": "0",
         "QUIZ_SHORT_GAME": "0"
       }
     }

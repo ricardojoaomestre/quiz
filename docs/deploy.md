@@ -21,7 +21,8 @@ Optional local vars:
 | Var | Where | Purpose |
 | --- | --- | --- |
 | `NEXT_PUBLIC_PARTY_HOST` | web | Party host without protocol, e.g. `192.168.1.10:8787` or `quiz-party-preview.<subdomain>.workers.dev` |
-| `ALLOWED_ORIGINS` | party | Comma-separated browser origins |
+| `ALLOWED_ORIGINS` | party | Comma-separated exact browser origins; `*` wildcards allowed |
+| `ALLOW_LAN_ORIGINS` | party | `1` in local dev so phones on `http://192.168.x.x:3000` can connect |
 | `QUIZ_SHORT_GAME` | party | `1` = 3 short rounds (e2e / dry-run) |
 
 ## Vercel (web preview)
