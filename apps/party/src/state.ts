@@ -52,6 +52,7 @@ export interface InternalRoom {
   roomCode: string;
   tvKeyHash: string;
   hostKeyHash: string;
+  hostSessionHash?: string;
   hostKeyPlainOnce?: string;
   hostClaimed: boolean;
   hostPlays: boolean;

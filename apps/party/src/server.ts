@@ -79,7 +79,12 @@ export class QuizRoom extends Server<Env> {
       if (snap) await this.ctx.storage.put("room", snap);
       else await this.ctx.storage.delete("room");
     }
-    if (result.alarmAt) await this.ctx.storage.setAlarm(result.alarmAt);
-    else await this.ctx.storage.deleteAlarm();
+    if (result.keepAlarm) {
+      // CLOCK_PING and similar intents must not clear a pause watchdog or phase alarm.
+    } else if (result.alarmAt) {
+      await this.ctx.storage.setAlarm(result.alarmAt);
+    } else {
+      await this.ctx.storage.deleteAlarm();
+    }
   }
 }

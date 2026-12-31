@@ -120,14 +120,36 @@ describe("room lifecycle", () => {
   it("rejects a second live host until the TV reissues", async () => {
     const { room, welcome } = await boot();
     room.connect("h1");
-    await room.handle("h1", intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey }));
+    const claimed = await room.handle("h1", intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey }));
+    const hostSession = (claimed.events.find((e) => e.event.type === "WELCOME")?.event as { sessionToken?: string }).sessionToken;
     room.connect("h2");
     const second = await room.handle("h2", intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey }));
     expect(second.events[0]?.event).toMatchObject({ type: "ERROR", code: "HOST_ALREADY_CLAIMED" });
-    room.disconnect("h1");
+    room.connect("hRefresh");
+    const refresh = await room.handle(
+      "hRefresh",
+      intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey, sessionToken: hostSession }),
+    );
+    expect(refresh.events.some((e) => e.event.type === "WELCOME")).toBe(true);
+    expect(refresh.close).toContain("h1");
+    room.disconnect("hRefresh");
     room.connect("h3");
     const reclaim = await room.handle("h3", intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey }));
     expect(reclaim.events.some((e) => e.event.type === "WELCOME")).toBe(true);
+  });
+
+  it("does not clear the pause watchdog on CLOCK_PING", async () => {
+    const { room, welcome } = await boot();
+    room.connect("h");
+    await room.handle("h", intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey }));
+    room.connect("p1");
+    await room.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
+    await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "raposa" }));
+    await room.handle("h", intent("HOST_ACTION", { action: "START" }));
+    const paused = await room.handle("h", intent("HOST_ACTION", { action: "PAUSE" }));
+    expect(paused.alarmAt).toBeTruthy();
+    const ping = await room.handle("p1", intent("CLOCK_PING", { t0: 1 }));
+    expect(ping.keepAlarm).toBe(true);
   });
 
   it("shifts reaction and memory deadlines across pause", async () => {

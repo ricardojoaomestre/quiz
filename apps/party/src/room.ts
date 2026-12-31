@@ -43,6 +43,7 @@ export interface HandleResult {
   alarmAt: number | null;
   snapshot: boolean;
   close?: string[];
+  keepAlarm?: boolean;
 }
 
 const emptyResult = (): HandleResult => ({ events: [], alarmAt: null, snapshot: false });
@@ -72,6 +73,10 @@ export class Room {
   }
 
   restoreAlarmAt(): number | null {
+    return this.currentAlarmAt();
+  }
+
+  private currentAlarmAt(): number | null {
     if (!this.room) return null;
     if (this.room.phase === "PAUSED") return this.now() + 60_000;
     if (this.room.phaseEndsAt) return this.room.phaseEndsAt;
@@ -138,7 +143,12 @@ export class Room {
         case "REACTION":
           return this.reaction(connId, intent.emoji);
         case "CLOCK_PING":
-          return { events: [{ to: connId, event: { type: "CLOCK_PONG", t0: intent.t0, serverNow: now } }], alarmAt: this.room?.phaseEndsAt ?? null, snapshot: false };
+          return {
+            events: [{ to: connId, event: { type: "CLOCK_PONG", t0: intent.t0, serverNow: now } }],
+            alarmAt: null,
+            snapshot: false,
+            keepAlarm: true,
+          };
         case "REQUEST_HOST_REISSUE":
           return await this.reissue(connId);
         case "SET_HOST_PLAYS":
@@ -238,7 +248,7 @@ export class Room {
           { to: connId, event: { type: "WELCOME", role: "tv", roles: ["tv"], serverNow: now } },
           ...this.stateEvents(),
         ],
-        alarmAt: this.room.phaseEndsAt,
+        alarmAt: this.currentAlarmAt(),
         snapshot: false,
       };
     }
@@ -247,12 +257,21 @@ export class Room {
         return this.error(connId, "UNAUTHORIZED");
       }
       const liveHost = [...this.sessions.values()].find((s) => s.roles.includes("host") && s.id !== connId);
-      if (this.room.hostClaimed && liveHost) {
+      const sameHostSession =
+        Boolean(intent.sessionToken) &&
+        Boolean(this.room.hostSessionHash) &&
+        timingSafeEqual(await sha256Hex(intent.sessionToken!), this.room.hostSessionHash!);
+      if (this.room.hostClaimed && liveHost && !sameHostSession) {
         return this.error(connId, "HOST_ALREADY_CLAIMED");
       }
       this.room.hostClaimed = true;
       this.room.hostKeyPlainOnce = undefined;
-      this.kickDuplicate("host", connId);
+      if (liveHost && sameHostSession) {
+        liveHost.roles = liveHost.roles.filter((r) => r !== "host");
+        liveHost.authed = liveHost.roles.length > 0;
+      } else {
+        this.kickDuplicate("host", connId);
+      }
       const session = this.sessions.get(connId)!;
       session.roles = ["host"];
       session.authed = true;
@@ -273,6 +292,9 @@ export class Room {
         session.roles = ["host", "player"];
         player.sessionTokenHash = await sha256Hex(sessionToken);
       }
+      const hostSessionToken =
+        intent.sessionToken && sameHostSession ? intent.sessionToken : (sessionToken ?? randomToken());
+      this.room.hostSessionHash = await sha256Hex(hostSessionToken);
       return {
         events: [
           {
@@ -281,15 +303,19 @@ export class Room {
               type: "WELCOME",
               role: "host",
               roles: session.roles,
-              sessionToken,
+              sessionToken: hostSessionToken,
               playerId: player?.id,
               serverNow: now,
             },
           },
+          ...(liveHost && sameHostSession
+            ? [{ to: liveHost.id, event: { type: "ERROR" as const, code: "UNAUTHORIZED" as const, message: "Aberto noutro separador." } }]
+            : []),
           ...this.stateEvents(),
         ],
-        alarmAt: this.room.phaseEndsAt,
+        alarmAt: this.currentAlarmAt(),
         snapshot: true,
+        close: liveHost && sameHostSession ? [liveHost.id] : undefined,
       };
     }
     // player
@@ -329,7 +355,7 @@ export class Room {
         },
         ...this.stateEvents(),
       ],
-      alarmAt: this.room.phaseEndsAt,
+      alarmAt: this.currentAlarmAt(),
       snapshot: true,
     };
   }
@@ -350,7 +376,7 @@ export class Room {
     player.nickname = nickname;
     player.avatarId = avatarId;
     player.profileSet = true;
-    return { events: this.stateEvents(), alarmAt: this.room.phaseEndsAt, snapshot: true };
+    return { events: this.stateEvents(), alarmAt: this.currentAlarmAt(), snapshot: true };
   }
 
   private hostAction(connId: string, action: HostAction, targetPlayerId?: string): HandleResult {
@@ -499,7 +525,7 @@ export class Room {
       }
     }
     events.push(...this.stateEvents());
-    return { events, alarmAt: this.room.phaseEndsAt, snapshot: true, close };
+    return { events, alarmAt: this.currentAlarmAt(), snapshot: true, close };
   }
 
   private endGame(): HandleResult {
@@ -558,7 +584,7 @@ export class Room {
       this.enterReveal();
     }
     events.push(...this.stateEvents());
-    return { events, alarmAt: this.room.phaseEndsAt, snapshot: true };
+    return { events, alarmAt: this.currentAlarmAt(), snapshot: true };
   }
 
   private reaction(connId: string, emoji: string): HandleResult {
@@ -571,7 +597,7 @@ export class Room {
     }
     return {
       events: [{ to: "all", event: { type: "REACTION_BURST", playerId: session.playerId, emoji } }],
-      alarmAt: this.room.phaseEndsAt,
+      alarmAt: this.currentAlarmAt(),
       snapshot: false,
     };
   }
@@ -590,7 +616,7 @@ export class Room {
         other.roles = other.roles.filter((r) => r !== "host");
       }
     }
-    return { events: this.stateEvents(), alarmAt: this.room.phaseEndsAt, snapshot: true };
+    return { events: this.stateEvents(), alarmAt: this.currentAlarmAt(), snapshot: true };
   }
 
   private beginRound(index: number) {
@@ -815,8 +841,9 @@ export class Room {
   private error(connId: string, code: ErrorCode): HandleResult {
     return {
       events: [{ to: connId, event: { type: "ERROR", code, message: ERROR_MESSAGES_PT[code] ?? code } }],
-      alarmAt: this.room?.phaseEndsAt ?? null,
+      alarmAt: this.currentAlarmAt(),
       snapshot: false,
+      keepAlarm: this.room?.phase === "PAUSED",
     };
   }
 
@@ -825,7 +852,7 @@ export class Room {
   }
 
   private syncAlarm(): HandleResult {
-    return { events: this.stateEvents(), alarmAt: this.room?.phaseEndsAt ?? null, snapshot: true };
+    return { events: this.stateEvents(), alarmAt: this.currentAlarmAt(), snapshot: true };
   }
 }
 
