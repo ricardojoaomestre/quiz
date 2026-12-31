@@ -22,12 +22,12 @@ export function Mascot({
       className={"mascot" + (locked ? " is-locked" : "") + (dim ? " is-dim" : "")}
       width={size}
       height={size}
-      viewBox="0 0 80 92"
+      viewBox="0 -8 80 104"
       role="img"
       aria-label={title || "Personagem"}
     >
       <ellipse cx="40" cy="86" rx="18" ry="4" fill="rgba(15,23,42,0.12)" />
-      <rect x="16" y="10" width="48" height="68" rx="24" fill={fill} />
+      <rect x="16" y="10" width="48" height="68" rx="24" fill={fill} stroke="rgba(15,23,42,0.12)" strokeWidth="1.4" />
       <ellipse className="mascot-eye" cx="31" cy="40" rx="4.2" ry="5.2" fill="#0F172A" />
       <ellipse className="mascot-eye" cx="49" cy="40" rx="4.2" ry="5.2" fill="#0F172A" />
       <circle cx="32.4" cy="38.4" r="1.3" fill="#fff" />

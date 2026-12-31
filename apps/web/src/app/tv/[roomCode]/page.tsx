@@ -26,10 +26,18 @@ export default function TvRoomPage() {
   const [sock, setSock] = useState<SocketHandle | null>(null);
   const [now, setNow] = useState(Date.now());
   const [muted, setMutedState] = useState(false);
+  const [origin, setOrigin] = useState("");
   const [prevRanks, setPrevRanks] = useState<Record<string, number>>({});
   const lastTick = useRef(-1);
+  const [timerBudget, setTimerBudget] = useState(1);
+  const timerKey = useRef("");
+  const lastPhase = useRef("");
   const phaseName = view ? (view.phase === "PAUSED" && view.pausedFrom ? view.pausedFrom : view.phase) : "";
   const roundIndex = view && view.round ? view.round.index : -1;
+
+  useEffect(function () {
+    setOrigin(window.location.origin);
+  }, []);
 
   useEffect(
     function () {
@@ -117,13 +125,14 @@ export default function TvRoomPage() {
     [sock, view],
   );
 
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const joinUrl = origin + "/j/" + roomCode;
-  const hostUrl = view && view.hostKey ? origin + "/h/" + roomCode + "?k=" + view.hostKey : "";
+  const joinUrl = origin ? origin + "/j/" + roomCode : "";
+  const hostUrl = origin && view && view.hostKey ? origin + "/h/" + roomCode + "?k=" + view.hostKey : "";
   const remaining =
-    view && view.phaseEndsAt && sock
-      ? Math.max(0, Math.ceil((view.phaseEndsAt - sock.clock.serverNow()) / 1000))
-      : null;
+    view && view.phase === "PAUSED" && view.remainingMs != null
+      ? Math.max(0, Math.ceil(view.remainingMs / 1000))
+      : view && view.phaseEndsAt && sock
+        ? Math.max(0, Math.ceil((view.phaseEndsAt - sock.clock.serverNow()) / 1000))
+        : null;
   void now;
 
   useEffect(
@@ -132,16 +141,7 @@ export default function TvRoomPage() {
       if (view.phase === "LOBBY") startLobbyMusic();
       else stopLobbyMusic();
       if (view.phase === "REVEAL") playSound("reveal");
-      if (view.phase === "LEADERBOARD") {
-        playSound("drumroll");
-        const ranks: Record<string, number> = {};
-        sortPodium(view.players).forEach(function (p, i) {
-          ranks[p.id] = i + 1;
-        });
-        setPrevRanks(function (prev) {
-          return Object.keys(prev).length ? prev : ranks;
-        });
-      }
+      if (view.phase === "LEADERBOARD") playSound("drumroll");
       if (view.phase === "PODIUM") playSound("fanfare");
     },
     [phaseName, roundIndex, view],
@@ -158,6 +158,38 @@ export default function TvRoomPage() {
     [remaining, phaseName],
   );
 
+  const inLobby = !view || phaseName === "LOBBY";
+  const showCast = Boolean(view && phaseName !== "PODIUM" && phaseName !== "LEADERBOARD" && phaseName !== "REVEAL");
+
+  useEffect(
+    function () {
+      if (remaining === null) return;
+      const budgetKey = phaseName + ":" + String(roundIndex);
+      if (timerKey.current !== budgetKey) {
+        timerKey.current = budgetKey;
+        setTimerBudget(Math.max(remaining, 1));
+        return;
+      }
+      if (remaining > timerBudget) setTimerBudget(remaining);
+    },
+    [remaining, phaseName, roundIndex, timerBudget],
+  );
+
+  useEffect(
+    function () {
+      if (!view) return;
+      if (lastPhase.current === "LEADERBOARD" && phaseName !== "LEADERBOARD") {
+        const ranks: Record<string, number> = {};
+        sortPodium(view.players).forEach(function (p, i) {
+          ranks[p.id] = i + 1;
+        });
+        setPrevRanks(ranks);
+      }
+      lastPhase.current = phaseName;
+    },
+    [phaseName, view],
+  );
+
   if (error && !view) {
     return (
       <main className="tv">
@@ -168,24 +200,24 @@ export default function TvRoomPage() {
     );
   }
 
-  const answerTotal = remaining || 1;
-
   return (
-    <main className={view && view.round && phaseName !== "LOBBY" && phaseName !== "PODIUM" ? "tv tv-round" : "tv"} data-testid="tv-room">
+    <main className={inLobby ? "tv tv-lobby" : "tv tv-game"} data-testid="tv-room">
       <StageBackground />
       {status !== "open" ? <div className="banner">A religar…</div> : null}
       {view && view.phase === "PAUSED" ? <div className="banner">Pausa</div> : null}
-      <div className="tv-top">
+      <div className="tv-bar">
         <div>
-          <div className="muted">Sala</div>
-          <div className={phaseName === "REVEAL" ? "prompt" : "code"} data-testid="room-code">
+          <p className="tv-kicker">Sala</p>
+          <p className="tv-code" data-testid="room-code">
             {roomCode}
-          </div>
+          </p>
         </div>
-        <div>
-          {remaining !== null ? <TimerRing remaining={remaining} total={Math.max(answerTotal, remaining)} /> : null}
+        <div className="tv-tools">
+          {remaining !== null && phaseName === "ANSWERING" ? (
+            <TimerRing remaining={remaining} total={timerBudget} />
+          ) : null}
           <button
-            className="btn btn-secondary"
+            className="btn btn-secondary tv-quiet"
             data-testid="tv-mute"
             onClick={function () {
               unlockAudio();
@@ -197,75 +229,86 @@ export default function TvRoomPage() {
           >
             {muted ? "Som desligado" : "Som ligado"}
           </button>
+          <button
+            className="btn btn-secondary tv-quiet"
+            data-testid="tv-reissue"
+            onClick={function () {
+              if (sock) sock.send({ type: "REQUEST_HOST_REISSUE" });
+            }}
+          >
+            Novo QR do anfitrião
+          </button>
         </div>
       </div>
 
-      {!view || phaseName === "LOBBY" ? (
-        <div className="row">
-          <Qr value={joinUrl} label="Jogadores" glow />
-          {view && view.hostQrVisible && hostUrl ? <Qr value={hostUrl} label="Anfitrião (uma vez)" /> : null}
-          <div>
-            <h2>À espera do anfitrião</h2>
-            <p className="prompt">Entra em {joinUrl.replace(/^https?:\/\//, "")}</p>
+      <div className="tv-stage">
+        {inLobby ? (
+          <div className="tv-lobby-main">
+            <div className="tv-qr-row">
+              {joinUrl ? <Qr value={joinUrl} label="Jogadores" glow /> : null}
+              {view && view.hostQrVisible && hostUrl ? <Qr value={hostUrl} label="Anfitrião (uma vez)" /> : null}
+            </div>
+            <div className="tv-lobby-copy">
+              <h2>À espera do anfitrião</h2>
+              <p className="tv-join">{joinUrl ? "Entra em " + joinUrl.replace(/^https?:\/\//, "") : "A preparar o código…"}</p>
+            </div>
           </div>
-        </div>
-      ) : null}
-      <p>
-        <button
-          className="btn btn-secondary"
-          data-testid="tv-reissue"
-          onClick={function () {
-            if (sock) sock.send({ type: "REQUEST_HOST_REISSUE" });
-          }}
-        >
-          Novo QR do anfitrião
-        </button>
-      </p>
-      {view && view.hostQrVisible && hostUrl && phaseName !== "LOBBY" ? (
-        <Qr value={hostUrl} label="Anfitrião (uma vez)" />
-      ) : null}
+        ) : null}
 
-      {view && view.round && phaseName !== "LOBBY" && phaseName !== "PODIUM" ? (
-        <div>
-          <p className="muted">
-            Ronda {view.round.index + 1}/{view.round.total} · {labelType(view.round.type)}
-          </p>
-          {phaseName === "ROUND_INTRO" ? <h2>{labelType(view.round.type)}</h2> : null}
-          {view.round.tv && (phaseName === "ANSWERING" || phaseName === "ROUND_INTRO") ? (
-            <TvChallenge
-              payload={view.round.tv}
-              goAt={view.round.goAt}
-              visibleUntil={view.round.visibleUntil}
-              serverNow={sock ? sock.clock.serverNow() : now}
-              phase={phaseName}
-              roundIndex={view.round.index}
-            />
-          ) : null}
-          {phaseName === "REVEAL" ? <TvReveal round={view.round} players={view.players} /> : null}
-        </div>
-      ) : null}
+        {view && view.hostQrVisible && hostUrl && phaseName !== "LOBBY" ? (
+          <Qr value={hostUrl} label="Anfitrião (uma vez)" />
+        ) : null}
 
-      {view && phaseName === "LEADERBOARD" ? <Leaderboard players={view.players} previousRanks={prevRanks} /> : null}
-      {view && phaseName === "PODIUM" ? <PodiumStage players={view.players} /> : null}
+        {view && view.round && phaseName !== "LOBBY" && phaseName !== "PODIUM" && phaseName !== "LEADERBOARD" ? (
+          <div className="tv-challenge">
+            <div className="tv-round-head">
+              <p className="tv-round-label">
+                Ronda {view.round.index + 1}/{view.round.total} · {labelType(view.round.type)}
+              </p>
+            </div>
+            {phaseName === "ROUND_INTRO" ? <h2>{labelType(view.round.type)}</h2> : null}
+            {view.round.tv && (phaseName === "ANSWERING" || phaseName === "ROUND_INTRO") ? (
+              <TvChallenge
+                payload={view.round.tv}
+                goAt={view.round.goAt}
+                visibleUntil={view.round.visibleUntil}
+                serverNow={sock ? sock.clock.serverNow() : now}
+                phase={phaseName}
+                roundIndex={view.round.index}
+              />
+            ) : null}
+            {phaseName === "REVEAL" ? <TvReveal round={view.round} players={view.players} /> : null}
+          </div>
+        ) : null}
 
-      {view && phaseName !== "PODIUM" && phaseName !== "LEADERBOARD" ? (
-        <div className="tv-players">
-          {(view ? view.players : []).map(function (p) {
-            const locked = Boolean(view && view.round && view.round.lockedIn.indexOf(p.id) >= 0);
-            return (
-              <div key={p.id} className={"tv-player" + (locked ? " locked" : "") + (p.connected ? "" : " off")}>
-                <Mascot avatarId={p.avatarId} size={64} locked={locked} dim={!p.connected} title={p.nickname} />
-                <div>{p.nickname || "…"}</div>
-                <div className="num">{p.score}</div>
-              </div>
-            );
-          })}
-        </div>
-      ) : null}
+        {view && phaseName === "LEADERBOARD" ? (
+          <div>
+            <h2>Classificação</h2>
+            <Leaderboard players={view.players} previousRanks={prevRanks} />
+          </div>
+        ) : null}
+        {view && phaseName === "PODIUM" ? <PodiumStage players={view.players} /> : null}
+
+        {showCast ? (
+          <div className="tv-cast">
+            {view && view.players.length === 0 ? <p className="tv-empty">À espera dos jogadores</p> : null}
+            {(view ? view.players : []).map(function (p) {
+              const locked = Boolean(view && view.round && view.round.lockedIn.indexOf(p.id) >= 0);
+              return (
+                <div key={p.id} className={"tv-player" + (locked ? " locked" : "") + (p.connected ? "" : " off")}>
+                  <Mascot avatarId={p.avatarId} size={92} locked={locked} dim={!p.connected} title={p.nickname} />
+                  <div className="who">{p.nickname || "…"}</div>
+                  <div className="score num">{p.score}</div>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
       <div className="reaction-layer">
         {reactions.map(function (emoji, i) {
           return (
-            <span key={i} className="reaction-float" style={{ right: (i % 5) * 28 }}>
+            <span key={i} className="reaction-float" style={{ right: (i % 5) * 36 }}>
               {emoji}
             </span>
           );

@@ -207,12 +207,12 @@
   }
 
   function scaleSvg(row, highlight) {
-    var stroke = highlight ? "#ffd54f" : "#ddd";
+    var stroke = highlight ? "#F59F00" : "#94A3B8";
     var html = "<svg viewBox='0 0 120 46' width='760' height='292'>";
     html += "<line x1='16' y1='14' x2='104' y2='14' stroke='" + stroke + "' stroke-width='1.8'></line>";
-    html += "<polygon points='60,14 52,30 68,30' fill='" + (highlight ? "#ffd54f" : "#bbb") + "'></polygon>";
-    html += "<rect x='4' y='16' width='44' height='22' rx='2' fill='#1c1c1c' stroke='#888'></rect>";
-    html += "<rect x='72' y='16' width='44' height='22' rx='2' fill='#1c1c1c' stroke='#888'></rect>";
+    html += "<polygon points='60,14 52,30 68,30' fill='" + (highlight ? "#FFD43B" : "#CBD5E1") + "'></polygon>";
+    html += "<rect x='4' y='16' width='44' height='22' rx='3' fill='#FFFFFF' stroke='#CBD5E1'></rect>";
+    html += "<rect x='72' y='16' width='44' height='22' rx='3' fill='#FFFFFF' stroke='#CBD5E1'></rect>";
     html += panText(row.left || [], 26);
     html += panText(row.right || [], 94);
     html += "</svg>";
@@ -220,14 +220,22 @@
   }
 
   function panText(items, x) {
-    var size = items.length > 4 ? 6.2 : 7.4;
-    var start = x - ((items.length - 1) * size) / 2;
+    var perRow = items.length > 6 ? 6 : items.length || 1;
+    var size = perRow > 4 ? 5.2 : perRow > 2 ? 6.2 : 7.6;
     var html = "";
+    var rowCount = Math.ceil(items.length / perRow) || 1;
     for (var i = 0; i < items.length; i++) {
+      var rowIndex = Math.floor(i / perRow);
+      var col = i % perRow;
+      var rowLen = Math.min(perRow, items.length - rowIndex * perRow);
+      var start = x - ((rowLen - 1) * size) / 2;
+      var y = rowCount === 1 ? 31 : 26.5 + rowIndex * 7.2;
       html +=
         "<text x='" +
-        (start + i * size) +
-        "' y='31' text-anchor='middle' font-size='" +
+        (start + col * size) +
+        "' y='" +
+        y +
+        "' text-anchor='middle' font-size='" +
         size +
         "'>" +
         esc(items[i]) +
@@ -283,7 +291,7 @@
     for (var i = 0; i < dots.length; i++) {
       var x = (i % 10) * 10 + 5;
       var y = Math.floor(i / 10) * 10 + 5;
-      html += "<circle cx='" + x + "' cy='" + y + "' r='3.4' fill='" + (dots[i] ? "#ffd54f" : "#333") + "'></circle>";
+      html += "<circle cx='" + x + "' cy='" + y + "' r='3.4' fill='" + (dots[i] ? "#3B5BDB" : "#E2E8F0") + "'></circle>";
     }
     html += "</svg>";
     return html;
@@ -382,11 +390,11 @@
     if (!root) return;
     if (!view) {
       root.innerHTML =
-        "<h1>Quiz de festa</h1><p class='prompt'>Carrega em OK no comando para ligar o ecrã.</p>" +
+        "<div class='tv-start'><h1>Quiz de festa</h1><p class='prompt'>Carrega em OK no comando para ligar o ecrã.</p>" +
         "<p><button id='start' class='tv-ok' autofocus>Ligar o ecrã</button></p>" +
         "<p class='muted' id='status'>" +
         statusText +
-        "</p>";
+        "</p></div>";
       $("start").onclick = startCreate;
       $("start").focus();
       return;

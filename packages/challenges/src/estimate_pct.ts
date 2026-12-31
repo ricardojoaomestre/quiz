@@ -24,7 +24,7 @@ export const estimatePct: ChallengeModule<
     return {
       private: { percent, filled, total },
       tv: { prompt: "Que percentagem está preenchida?", dots: rng.shuffle(dots) },
-      phone: { kind: "slider", prompt: "A tua estimativa (%)", min: 0, max: 100 },
+      phone: { kind: "slider", prompt: "Que percentagem está preenchida?", min: 0, max: 100 },
       introMs: TIMERS_MS.ROUND_INTRO,
       answerMs: TIMERS_MS.estimate_pct,
     };

@@ -15,6 +15,12 @@ export const metadata = {
   description: "Jogo de perguntas para a sala, com TV e telemóveis.",
 };
 
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-PT">

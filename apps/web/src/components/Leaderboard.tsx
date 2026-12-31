@@ -17,12 +17,12 @@ export function Leaderboard({
   const top = Math.max(1, ranked[0]?.score || 1);
   const me = personalId ? ranked.findIndex((p) => p.id === personalId) : -1;
   return (
-    <div className="drumroll" data-testid="leaderboard">
+    <div className="drumroll lb-board" data-testid="leaderboard">
       {personalId && me >= 0 ? (
-        <div className="qr-card" data-testid="personal-rank">
-          <p className="muted">A tua posição</p>
+        <div className="qr-card personal-rank" data-testid="personal-rank">
+          <p className="phone-kicker">A tua posição</p>
           <h2>
-            {me + 1}.º · {ranked[me]?.score} pts
+            {me + 1}.º · <span className="num">{ranked[me]?.score}</span> pts
           </h2>
         </div>
       ) : null}
@@ -32,18 +32,16 @@ export function Leaderboard({
           const delta = prev ? prev - (index + 1) : 0;
           return (
             <li key={player.id} className="lb-row">
-              <strong className="num" style={{ width: 36 }}>
-                {index + 1}
-              </strong>
-              <Mascot avatarId={player.avatarId} size={52} />
-              <div style={{ flex: 1, marginLeft: 10 }}>
+              <strong className="num lb-rank">{index + 1}</strong>
+              <Mascot avatarId={player.avatarId} size={56} title={player.nickname} />
+              <div className="lb-name">
                 <div>
                   {player.nickname}{" "}
                   {delta > 0 ? <span className="delta-up">+{delta} ↑</span> : null}
                   {delta < 0 ? <span className="delta-down">{delta} ↓</span> : null}
                 </div>
                 <div className="vote-track">
-                  <div className="lb-bar" style={{ width: Math.max(8, (player.score / top) * 100) + "%" }} />
+                  <div className="lb-bar" style={{ width: (player.score <= 0 ? 0 : Math.max(8, (player.score / top) * 100)) + "%" }} />
                 </div>
               </div>
               <strong className="num">{player.score}</strong>

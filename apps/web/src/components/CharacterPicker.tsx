@@ -25,28 +25,28 @@ export function CharacterPicker({
   const avatarId = makeAvatar(color, accessory);
   return (
     <div className="qr-card" data-testid="character-picker">
-      <Mascot avatarId={avatarId} size={120} title="A tua personagem" />
-      <p className="muted">Cor</p>
+      <Mascot avatarId={avatarId} size={72} title="A tua personagem" />
+      <p className="phone-kicker">Cor</p>
       <div className="pick-grid">
         {MASCOT_COLORS.map(function (id) {
           return (
             <button
               key={id}
               type="button"
-              className={"pick" + (color === id ? " is-on" : "")}
+              className={"swatch swatch-" + id + (color === id ? " is-on" : "")}
               data-testid={"color-" + id}
               onClick={function () {
                 onColor(id);
               }}
-              style={{ background: MASCOT_HEX[id], color: id === "sunshine" ? "#0F172A" : "#fff" }}
+              style={{ background: MASCOT_HEX[id] }}
             >
               {MASCOT_COLOR_PT[id]}
             </button>
           );
         })}
       </div>
-      <p className="muted">Acessório</p>
-      <div className="pick-grid">
+      <p className="phone-kicker">Acessório</p>
+      <div className="pick-grid two">
         {MASCOT_ACCESSORIES.map(function (id) {
           return (
             <button

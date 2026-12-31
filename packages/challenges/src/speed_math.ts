@@ -52,7 +52,7 @@ export const speedMath: ChallengeModule<MathPrivate, MathTv, MathPhone, number> 
     return {
       private: priv,
       tv: { prompt: "Quanto é?", expression: priv.expression },
-      phone: { kind: "numeric", prompt: "Escreve o resultado", min: -50, max: 400 },
+      phone: { kind: "numeric", prompt: "Quanto é " + priv.expression + "?", min: -50, max: 400 },
       introMs: TIMERS_MS.ROUND_INTRO,
       answerMs: TIMERS_MS.speed_math,
     };

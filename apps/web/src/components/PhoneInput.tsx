@@ -25,7 +25,7 @@ export function PhoneInput({
   if (spec.kind === "numeric") {
     return (
       <div>
-        <p>{spec.prompt}</p>
+        <p className="phone-prompt">{spec.prompt}</p>
         <Numeric disabled={disabled} draftKey={draftKey} onSubmit={onSubmit} />
       </div>
     );
@@ -34,6 +34,7 @@ export function PhoneInput({
     const options = (data.options as { id: string; text: string }[]) || [];
     return (
       <div>
+        {spec.prompt ? <p className="phone-prompt">{spec.prompt}</p> : null}
         {options.map(function (opt) {
           return (
             <button
@@ -55,7 +56,9 @@ export function PhoneInput({
   if (spec.kind === "grid") {
     const size = Number(data.size || 3);
     return (
-      <div className="grid">
+      <div>
+        {spec.prompt ? <p className="phone-prompt">{spec.prompt}</p> : null}
+        <div className={"grid" + (size >= 4 ? " four" : "")}>
         {Array.from({ length: size * size }).map(function (_, i) {
           return (
             <button
@@ -71,15 +74,22 @@ export function PhoneInput({
             </button>
           );
         })}
+        </div>
       </div>
     );
   }
   if (spec.kind === "slider") {
-    return <Slider disabled={disabled} draftKey={draftKey} onSubmit={onSubmit} />;
+    return (
+      <div>
+        {spec.prompt ? <p className="phone-prompt">{spec.prompt}</p> : null}
+        <Slider disabled={disabled} draftKey={draftKey} onSubmit={onSubmit} />
+      </div>
+    );
   }
   if (spec.kind === "sequence") {
     return (
       <SequencePad
+        prompt={spec.prompt || "Repete a sequência"}
         alphabet={(data.alphabet as string[]) || []}
         length={Number(data.length || 3)}
         disabled={disabled}
@@ -129,16 +139,18 @@ function Numeric({
         onChange={(e) => setValue(e.target.value)}
         inputMode="numeric"
       />
-      <button
-        className="btn"
-        data-testid="submit-answer"
-        disabled={disabled}
-        onClick={function () {
-          onSubmit(Number(value));
-        }}
-      >
-        Enviar
-      </button>
+      <div className="thumb-bar">
+        <button
+          className="btn"
+          data-testid="submit-answer"
+          disabled={disabled}
+          onClick={function () {
+            onSubmit(Number(value));
+          }}
+        >
+          Enviar
+        </button>
+      </div>
     </div>
   );
 }
@@ -164,15 +176,18 @@ function Slider({
         value={value}
         onChange={(e) => setRaw(e.target.value)}
       />
-      <div>{value}%</div>
-      <button className="btn" data-testid="submit-answer" disabled={disabled} onClick={() => onSubmit(value)}>
-        Enviar
-      </button>
+      <div className="phone-prompt num">{value}%</div>
+      <div className="thumb-bar">
+        <button className="btn" data-testid="submit-answer" disabled={disabled} onClick={() => onSubmit(value)}>
+          Enviar
+        </button>
+      </div>
     </div>
   );
 }
 
 function SequencePad({
+  prompt,
   alphabet,
   length,
   disabled,
@@ -181,6 +196,7 @@ function SequencePad({
   draftKey,
   onSubmit,
 }: {
+  prompt: string;
   alphabet: string[];
   length: number;
   disabled: boolean;
@@ -212,7 +228,7 @@ function SequencePad({
   const locked = Boolean(playbackEndsAt && now < playbackEndsAt);
   return (
     <div>
-      <p>{locked ? "Olha para a TV…" : "Repete a sequência"}</p>
+      <p className="phone-prompt">{locked ? "Olha para a TV…" : prompt}</p>
       <div className="pad">
         {alphabet.map(function (sym) {
           return (
@@ -234,15 +250,17 @@ function SequencePad({
           );
         })}
       </div>
-      <p>{seq.join(" · ")}</p>
-      <button
-        className="btn"
-        data-testid="submit-answer"
-        disabled={disabled || locked || seq.length === 0}
-        onClick={() => onSubmit(seq)}
-      >
-        Enviar
-      </button>
+      <p className="phone-prompt">{seq.join(" · ")}</p>
+      <div className="thumb-bar">
+        <button
+          className="btn"
+          data-testid="submit-answer"
+          disabled={disabled || locked || seq.length === 0}
+          onClick={() => onSubmit(seq)}
+        >
+          Enviar
+        </button>
+      </div>
     </div>
   );
 }
@@ -282,7 +300,7 @@ function ReactionPad({
       className="btn"
       data-testid="reaction-pad"
       disabled={disabled}
-      style={{ width: "100%", minHeight: "50vh", background: green ? "#2e7d32" : "#b71c1c", color: "#fff" }}
+      style={{ width: "100%", minHeight: "46vh", background: green ? "#20C997" : "#FF6B6B", color: "#0F172A", fontSize: 28 }}
       onClick={function () {
         if (!green) {
           onSubmit({ reactionMs: 0, falseStart: true });
