@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { ServerEvent, TvView } from "@quiz/protocol";
 import { Qr } from "@/components/Qr";
 import { TvChallenge } from "@/components/TvChallenge";
+import { TvReveal } from "@/components/TvReveal";
 import { emitQuiz, readStore, storageKey } from "@/lib/party";
 import { connectRoom, type SocketHandle } from "@/lib/socket";
 
@@ -118,7 +119,7 @@ export default function TvRoomPage() {
       <div className="row">
         <div>
           <div className="muted">Sala</div>
-          <div className="code" data-testid="room-code">
+          <div className={view && view.phase === "REVEAL" ? "prompt" : "code"} data-testid="room-code">
             {roomCode}
           </div>
         </div>
@@ -151,12 +152,10 @@ export default function TvRoomPage() {
             Ronda {view.round.index + 1}/{view.round.total} · {labelType(view.round.type)}
           </p>
           {view.phase === "ROUND_INTRO" ? <h2>{labelType(view.round.type)}</h2> : null}
-          {view.round.tv && (view.phase === "ANSWERING" || view.phase === "ROUND_INTRO" || view.phase === "REVEAL") ? (
+          {view.round.tv && (view.phase === "ANSWERING" || view.phase === "ROUND_INTRO") ? (
             <TvChallenge payload={view.round.tv} goAt={view.round.goAt} serverNow={sock ? sock.clock.serverNow() : now} />
           ) : null}
-          {view.phase === "REVEAL" && view.round.reveal ? (
-            <pre className="prompt">{JSON.stringify(view.round.reveal)}</pre>
-          ) : null}
+          {view.phase === "REVEAL" ? <TvReveal round={view.round} players={view.players} /> : null}
         </div>
       ) : null}
 

@@ -4,6 +4,7 @@ import { AVATAR_IDS, type AvatarId, type HostView, type ServerEvent } from "@qui
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { PhoneInput } from "@/components/PhoneInput";
+import { phoneResultLine } from "@/lib/results";
 import { readStore, storageKey, writeStore } from "@/lib/party";
 import { connectRoom, type SocketHandle } from "@/lib/socket";
 
@@ -131,6 +132,17 @@ function HostInner() {
               Jogar outra vez
             </button>
           </div>
+          {view.hostPlays && view.phase === "REVEAL" && view.round && view.you ? (
+            <p data-testid="phone-result">
+              {phoneResultLine(
+                view.round.type,
+                (view.round.deltas || []).filter(function (d) {
+                  return d.playerId === view.you!.id;
+                })[0],
+                view.ownPayload,
+              )}
+            </p>
+          ) : null}
           {view.hostPlays && view.phase === "ANSWERING" && view.round && view.round.phone && !view.submitted ? (
             <PhoneInput
               spec={view.round.phone}

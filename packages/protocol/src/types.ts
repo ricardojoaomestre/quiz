@@ -70,6 +70,11 @@ export interface ScoreDelta {
   detail: string;
 }
 
+export interface RevealAnswer {
+  playerId: string;
+  payload: unknown;
+}
+
 export interface TvChallengePayload {
   type: ChallengeType;
   prompt: string;
@@ -92,6 +97,7 @@ export interface RoundPublic {
   phone?: PhoneInputSpec;
   reveal?: unknown;
   deltas?: ScoreDelta[];
+  answers?: RevealAnswer[];
   goAt?: number;
   playbackEndsAt?: number;
 }

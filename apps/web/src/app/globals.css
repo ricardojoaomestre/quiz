@@ -61,7 +61,7 @@ a { color: #9cdcfe; }
 .tv-player.off { opacity: 0.45; }
 .tv-qr { background: #fff; padding: 0.6vw; display: inline-block; }
 .tv-qr svg, .tv-qr img { width: 16vw; height: 16vw; display: block; }
-.podium { font-size: 3vw; }
+.podium { font-size: 2.2vw; margin: 1vh 0; }
 .reaction-layer { position: fixed; right: 2vw; bottom: 2vh; font-size: 3vw; }
 
 .phone { max-width: 520px; margin: 0 auto; }

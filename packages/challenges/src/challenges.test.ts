@@ -78,6 +78,10 @@ describe("count_objects", () => {
     const g = gen("count_objects", "count-1", 1);
     const priv = g.private as { count: number; shapes: { target: boolean }[] };
     expect(priv.shapes.filter((s) => s.target)).toHaveLength(priv.count);
+    const tv = g.tv as { shapes: { target?: boolean }[] };
+    expect(tv.shapes.every((s) => s.target === undefined)).toBe(true);
+    const reveal = registry.count_objects.reveal(priv) as { targets: boolean[]; count: number };
+    expect(reveal.targets.filter(Boolean)).toHaveLength(priv.count);
     const close = registry.count_objects.score(priv, priv.count + 1, { remainingMs: 0, durationMs: 20000, receivedAt: 1 });
     expect(close.accuracy).toBeGreaterThan(0);
     expect(close.accuracy).toBeLessThan(1);
