@@ -21,6 +21,6 @@ export function estimateAccuracy(guess: number, truth: number): number {
 }
 
 export function reactionAccuracy(reactionMs: number, falseStart: boolean): number {
-  if (falseStart) return 0;
+  if (falseStart || reactionMs < 100) return 0;
   return clamp(1 - (reactionMs - 150) / 850, 0, 1);
 }

@@ -19,6 +19,10 @@ describe("trivia pack", () => {
       expect(item.options).toHaveLength(4);
       expect(item.question.length).toBeGreaterThan(8);
     }
+    expect(TRIVIA_PACK.find((q) => q.id === "pt-005")?.options[0]).toBe("Torre");
+    expect(TRIVIA_PACK.find((q) => q.id === "pt-031")?.question).toMatch(/^Quantas cores/);
+    expect(TRIVIA_PACK.find((q) => q.id === "pt-029")?.question).not.toMatch(/TAP/);
+    expect(TRIVIA_PACK.find((q) => q.id === "pt-040")?.question).not.toMatch(/Festival da Canção/);
   });
 
   it("never repeats until the pack is exhausted", () => {

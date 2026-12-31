@@ -29,7 +29,7 @@ export const TRIVIA_PACK: TriviaItem[] = [
   {
     id: "pt-005",
     question: "Como se chama o ponto mais alto de Portugal continental?",
-    options: ["Serra da Estrela", "Pico", "Gerês", "Monchique"],
+    options: ["Torre", "Pico", "Foia", "Marão"],
     correctIndex: 0,
   },
   {
@@ -172,9 +172,9 @@ export const TRIVIA_PACK: TriviaItem[] = [
   },
   {
     id: "pt-029",
-    question: "Qual destes animais é o símbolo da TAP?",
-    options: ["Galo", "Águia", "Golfinho", "Lince"],
-    correctIndex: 0,
+    question: "Qual é o aeroporto internacional que serve Lisboa?",
+    options: ["Francisco Sá Carneiro", "Humberto Delgado", "Gago Coutinho", "João Paulo II"],
+    correctIndex: 1,
   },
   {
     id: "pt-030",
@@ -184,7 +184,7 @@ export const TRIVIA_PACK: TriviaItem[] = [
   },
   {
     id: "pt-031",
-    question: "Quantos cores tem o arco-íris, na contagem tradicional?",
+    question: "Quantas cores tem o arco-íris, na contagem tradicional?",
     options: ["5", "6", "7", "8"],
     correctIndex: 2,
   },
@@ -238,9 +238,9 @@ export const TRIVIA_PACK: TriviaItem[] = [
   },
   {
     id: "pt-040",
-    question: "Em que cidade se realiza o Festival da Canção em Portugal?",
-    options: ["Sempre no Porto", "Varia, mas a final costuma ser em Lisboa", "Sempre em Faro", "Sempre em Coimbra"],
-    correctIndex: 1,
+    question: "Que oceano banha a costa ocidental de Portugal continental?",
+    options: ["Índico", "Pacífico", "Atlântico", "Ártico"],
+    correctIndex: 2,
   },
   {
     id: "pt-041",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "./rng.js";
 import { registry } from "./registry.js";
-import { uniqueSolution } from "./balance_scales.js";
+import { targetShownAlone, uniqueSolution } from "./balance_scales.js";
 import { closenessAccuracy, estimateAccuracy, reactionAccuracy, scoreFromAccuracy } from "./scoring.js";
 import { buildPlaylist, difficultyForRound } from "./playlist.js";
 import { reactionReceiveOk } from "./reaction.js";
@@ -35,6 +35,7 @@ describe("scoring", () => {
     expect(closenessAccuracy(5, 10)).toBe(0.5);
     expect(estimateAccuracy(50, 50)).toBe(1);
     expect(estimateAccuracy(80, 50)).toBe(0);
+    expect(reactionAccuracy(80, false)).toBe(0);
     expect(reactionAccuracy(150, false)).toBe(1);
     expect(reactionAccuracy(1000, false)).toBe(0);
     expect(reactionAccuracy(200, true)).toBe(0);
@@ -97,6 +98,7 @@ describe("balance_scales", () => {
         const solved = uniqueSolution(priv.objects, priv.scales);
         expect(solved).not.toBeNull();
         expect(solved?.[priv.ask]).toBe(priv.answer);
+        expect(targetShownAlone(priv.scales, priv.ask)).toBe(false);
       }
     }
   });
@@ -138,6 +140,12 @@ describe("estimate_pct", () => {
       expect(priv.percent).toBeLessThanOrEqual(90);
     }
   });
+  it("does not ship filled/total on the TV payload", () => {
+    const tv = gen("estimate_pct", "est-tv", 2).tv as Record<string, unknown>;
+    expect(tv.filled).toBeUndefined();
+    expect(tv.total).toBeUndefined();
+    expect(Array.isArray(tv.dots)).toBe(true);
+  });
 });
 
 describe("reaction", () => {
@@ -145,6 +153,13 @@ describe("reaction", () => {
     expect(reactionReceiveOk(1000, 1100)).toBe(true);
     expect(reactionReceiveOk(900, 1100)).toBe(false);
     expect(reactionReceiveOk(5000, 1100)).toBe(false);
+  });
+  it("treats sub-100ms reports as false starts", () => {
+    const priv = gen("reaction", "rx", 1).private;
+    const validated = registry.reaction.validate(priv, { reactionMs: 40, falseStart: false }) as {
+      falseStart: boolean;
+    };
+    expect(validated.falseStart).toBe(true);
   });
 });
 
