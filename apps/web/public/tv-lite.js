@@ -188,7 +188,7 @@
 
   function countSvg(items) {
     var html = "<svg viewBox='0 0 100 100' width='720' height='420'>";
-    html += "<rect x='0' y='0' width='100' height='100' fill='#111'></rect>";
+    html += "<rect x='0' y='0' width='100' height='100' fill='#F8FAFC'></rect>";
     for (var i = 0; i < items.length; i++) {
       var item = items[i];
       html +=

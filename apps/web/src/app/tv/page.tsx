@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { connectRoom, type SocketHandle } from "@/lib/socket";
 import { makeRoomCode, storageKey, writeStore } from "@/lib/party";
 import type { ServerEvent } from "@quiz/protocol";
+import { StageBackground } from "@/components/StageBackground";
+import { unlockAudio, startLobbyMusic } from "@/lib/sound";
 
 export default function TvCreatePage() {
   const router = useRouter();
@@ -21,6 +23,8 @@ export default function TvCreatePage() {
   function start() {
     if (started.current) return;
     started.current = true;
+    unlockAudio();
+    startLobbyMusic();
     tryCreate(0);
   }
 
@@ -56,10 +60,11 @@ export default function TvCreatePage() {
 
   return (
     <main className="tv">
+      <StageBackground />
       <h1>Quiz de festa</h1>
       <p className="prompt">Carrega em OK no comando para ligar o ecrã.</p>
       <p>
-        <button className="btn tv-ok" autoFocus data-testid="tv-start" onClick={start}>
+        <button className="btn qr-btn tv-ok" autoFocus data-testid="tv-start" onClick={start}>
           Ligar o ecrã
         </button>
       </p>

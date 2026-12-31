@@ -271,3 +271,11 @@ Rounds 1–4 easy, 5–10 medium, 11–14 hard. Generators take `difficulty: 1|2
 **Decision:** `count_objects` now asks “Quantos 🎈 estão no ecrã?” with about 60–400 overlapping items. The TV shows the picture for 6–8s, then hides it while phones still accept a guess. Scoring uses relative error: full accuracy within 5%, zero at 60% or worse, with a small speed bonus. Reveal shows the true count and the closest player(s).
 
 **Trade-off:** Players estimate instead of counting, which matches the estimate-percentage round that already played well.
+
+---
+
+## D29. PopQuiz Live visual system
+
+**Decision:** TV, phone, and host screens follow `docs/partyquiz_live_style_guide_v4.md`: light canvas, QR-card borders, Fredoka and Plus Jakarta Sans, and capsule mascots. A character is stored as `avatarId` `colour-accessory`. Sound is synthesized with the Web Audio API and unlocks on “Ligar o ecrã”. Parked modes and the phone-frame bezel stay out.
+
+**Trade-off:** `/tv-lite.html` gets the palette and type fallback only, without the full animation set.

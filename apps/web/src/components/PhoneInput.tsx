@@ -38,7 +38,7 @@ export function PhoneInput({
           return (
             <button
               key={opt.id}
-              className="btn choice"
+              className={"btn choice choice-" + opt.id}
               disabled={disabled}
               data-testid={"choice-" + opt.id}
               onClick={function () {
