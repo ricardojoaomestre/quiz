@@ -8,7 +8,7 @@ export * from "./trivia.js";
 export * from "./balance_scales.js";
 export { speedMath } from "./speed_math.js";
 export { countObjects } from "./count_objects.js";
-export { memorySequence } from "./memory_sequence.js";
+export { memorySequence, memoryPlaybackMs } from "./memory_sequence.js";
 export { oddColour } from "./odd_colour.js";
 export { estimatePct } from "./estimate_pct.js";
 export { trivia } from "./trivia.js";

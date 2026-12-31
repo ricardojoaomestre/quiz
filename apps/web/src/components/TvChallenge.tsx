@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 import type { TvChallengePayload } from "@quiz/protocol";
+import { MEMORY_COLOURS, isMemoryColour } from "@/lib/memoryColours";
 
 export function TvChallenge({
   payload,
   goAt,
   visibleUntil,
+  playbackEndsAt,
   serverNow,
   phase,
   roundIndex,
@@ -14,6 +16,7 @@ export function TvChallenge({
   payload: TvChallengePayload;
   goAt?: number;
   visibleUntil?: number;
+  playbackEndsAt?: number;
   serverNow: number;
   phase?: string;
   roundIndex?: number;
@@ -37,7 +40,12 @@ export function TvChallenge({
       {payload.type === "memory_sequence" ? (
         <MemoryPlay
           sequence={(data.sequence as string[]) || []}
-          symbolMs={Number(data.symbolMs || 600)}
+          symbolMs={Number(data.symbolMs || 1200)}
+          gapMs={Number(data.gapMs || 250)}
+          attentionMs={Number(data.attentionMs || 3000)}
+          playbackMs={Number(data.playbackMs || 0)}
+          playbackEndsAt={playbackEndsAt}
+          serverNow={serverNow}
           playing={phase === "ANSWERING"}
           roundIndex={roundIndex || 0}
         />
@@ -190,40 +198,82 @@ function Dots({ dots }: { dots: boolean[] }) {
 function MemoryPlay({
   sequence,
   symbolMs,
+  gapMs,
+  attentionMs,
+  playbackMs,
+  playbackEndsAt,
+  serverNow,
   playing,
   roundIndex,
 }: {
   sequence: string[];
   symbolMs: number;
+  gapMs: number;
+  attentionMs: number;
+  playbackMs: number;
+  playbackEndsAt?: number;
+  serverNow: number;
   playing: boolean;
   roundIndex: number;
 }) {
-  const [idx, setIdx] = useState(-1);
+  const [now, setNow] = useState(serverNow);
   useEffect(
     function () {
-      if (!playing) {
-        setIdx(-1);
-        return;
-      }
-      setIdx(0);
-      let i = 0;
+      setNow(serverNow);
+      const captured = Date.now();
       const timer = window.setInterval(function () {
-        i += 1;
-        if (i >= sequence.length) {
-          window.clearInterval(timer);
-          setIdx(-2);
-        } else {
-          setIdx(i);
-        }
-      }, symbolMs);
+        setNow(serverNow + (Date.now() - captured));
+      }, 50);
       return function () {
         window.clearInterval(timer);
       };
     },
-    [playing, roundIndex, symbolMs, sequence.length],
+    [serverNow, playing, roundIndex],
   );
-  const current = !playing ? "Prepara-te" : idx >= 0 ? sequence[idx] : idx === -2 ? "Agora responde!" : "Prepara-te";
-  return <div className="tv-hero-num">{current}</div>;
+
+  const colours = sequence.length > 0 && sequence.every(isMemoryColour);
+  if (!playing) {
+    return <div className="tv-hero-num">Prepara-te</div>;
+  }
+
+  const totalMs = playbackMs || attentionMs + sequence.length * (symbolMs + gapMs);
+  const start = playbackEndsAt ? playbackEndsAt - totalMs : now;
+  const elapsed = Math.max(0, now - start);
+
+  if (elapsed < attentionMs) {
+    const count = Math.max(1, Math.ceil((attentionMs - elapsed) / 1000));
+    return (
+      <div className="memory-attention" data-testid="memory-attention">
+        <p className="memory-attention-title">Olhem para a TV! 👀</p>
+        <p className="memory-attention-count">{count}</p>
+      </div>
+    );
+  }
+
+  const playElapsed = elapsed - attentionMs;
+  const step = symbolMs + gapMs;
+  const idx = Math.floor(playElapsed / step);
+  if (idx >= sequence.length) {
+    return <div className="tv-hero-num">Agora responde!</div>;
+  }
+  const inStep = playElapsed - idx * step;
+  const showing = inStep < symbolMs;
+  const current = sequence[idx] || "";
+
+  if (colours) {
+    const fill = showing ? MEMORY_COLOURS[current] : "#0f172a";
+    return (
+      <div
+        className="memory-colour-stage"
+        data-testid="memory-colour"
+        style={{ background: fill }}
+      >
+        <p className="memory-colour-label">{showing ? current : "\u00a0"}</p>
+      </div>
+    );
+  }
+
+  return <div className="tv-hero-num memory-symbol">{showing ? current : "\u00a0"}</div>;
 }
 
 function ReactionTv({ goAt, serverNow }: { goAt?: number; serverNow: number }) {

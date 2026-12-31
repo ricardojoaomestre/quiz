@@ -291,15 +291,28 @@ export class Room {
         }
       }
       if (this.room.hostPlays && !player) {
-        sessionToken = randomToken();
-        player = this.addPlayer(sessionToken, true);
-        session.playerId = player.id;
-        session.roles = ["host", "player"];
-        player.sessionTokenHash = await sha256Hex(sessionToken);
+        player = Object.values(this.room.players).find((p) => p.isHostPlayer);
+        if (player) {
+          player.connected = true;
+          session.playerId = player.id;
+          session.roles = ["host", "player"];
+        } else {
+          sessionToken = randomToken();
+          player = this.addPlayer(sessionToken, true);
+          session.playerId = player.id;
+          session.roles = ["host", "player"];
+          player.sessionTokenHash = await sha256Hex(sessionToken);
+        }
       }
       const hostSessionToken =
         intent.sessionToken && sameHostSession ? intent.sessionToken : (sessionToken ?? randomToken());
       this.room.hostSessionHash = await sha256Hex(hostSessionToken);
+      if (this.room.hostPlays && player) {
+        player.sessionTokenHash = this.room.hostSessionHash;
+        player.connected = true;
+        session.playerId = player.id;
+        session.roles = ["host", "player"];
+      }
       return {
         events: [
           {
@@ -368,8 +381,7 @@ export class Room {
   private setProfile(connId: string, nicknameRaw: string, avatarId: AvatarId): HandleResult {
     if (!this.room) return this.error(connId, "ROOM_NOT_FOUND");
     const session = this.sessions.get(connId);
-    if (!session?.playerId) return this.error(connId, "UNAUTHORIZED");
-    const player = this.room.players[session.playerId];
+    const player = this.answeringPlayer(session);
     if (!player) return this.error(connId, "UNAUTHORIZED");
     const nickname = sanitizeNickname(nicknameRaw);
     if (!nickname) return this.error(connId, "INVALID_NICKNAME");
@@ -422,11 +434,14 @@ export class Room {
     if (this.room.phase !== "LOBBY") return this.error(connId, "BAD_PHASE");
     this.room.hostPlays = hostPlays;
     if (hostPlays && !session.playerId) {
+      const existing = Object.values(this.room.players).find((p) => p.isHostPlayer);
       const sessionToken = randomToken();
-      const player = this.addPlayer(sessionToken, true);
+      const player = existing ?? this.addPlayer(sessionToken, true);
+      player.connected = true;
       player.sessionTokenHash = await sha256Hex(sessionToken);
       session.playerId = player.id;
       session.roles = ["host", "player"];
+      this.room.hostSessionHash = player.sessionTokenHash;
       return {
         events: [
           {
@@ -457,6 +472,7 @@ export class Room {
 
   private startGame(): HandleResult {
     if (!this.room || this.room.phase !== "LOBBY") return this.errorAll("BAD_PHASE");
+    this.ensureHostReady();
     const ready = Object.values(this.room.players).filter((p) => p.connected && p.profileSet);
     if (ready.length < 1) return this.errorAll("NOT_ENOUGH_PLAYERS");
     const rounds = this.room.shortGame ? 3 : DEFAULT_ROUND_COUNT;
@@ -560,9 +576,9 @@ export class Room {
     if (!this.room || !this.room.round) return this.error(connId, "BAD_PHASE");
     if (this.room.phase !== "ANSWERING") return this.error(connId, "BAD_PHASE");
     const session = this.sessions.get(connId);
-    if (!session?.playerId) return this.error(connId, "UNAUTHORIZED");
-    const player = this.room.players[session.playerId];
-    if (!player?.profileSet) return this.error(connId, "PROFILE_REQUIRED");
+    const player = this.answeringPlayer(session);
+    if (!player) return this.error(connId, "UNAUTHORIZED");
+    if (!player.profileSet) return this.error(connId, "PROFILE_REQUIRED");
     if (this.room.round.submissions[player.id]) return this.error(connId, "ALREADY_SUBMITTED");
     const now = this.now();
     if (this.room.round.playbackEndsAt && now < this.room.round.playbackEndsAt) {
@@ -585,8 +601,8 @@ export class Room {
     this.room.round.submissions[player.id] = { playerId: player.id, payload: validated, receivedAt: now };
     this.room.round.lockedIn.push(player.id);
     const events: HandleResult["events"] = [{ to: "all", event: { type: "PLAYER_LOCKED_IN", playerId: player.id } }];
-    const pending = Object.values(this.room.players).filter((p) => p.profileSet && p.connected && !this.room!.round!.submissions[p.id]);
-    if (pending.length === 0) {
+    const pending = this.connectedParticipants().filter((p) => !this.room!.round!.submissions[p.id]);
+    if (pending.length === 0 && this.connectedParticipants().length > 0) {
       this.enterReveal();
     }
     events.push(...this.stateEvents());
@@ -596,13 +612,14 @@ export class Room {
   private reaction(connId: string, emoji: string): HandleResult {
     if (!this.room) return this.error(connId, "ROOM_NOT_FOUND");
     const session = this.sessions.get(connId);
-    if (!session?.playerId) return this.error(connId, "UNAUTHORIZED");
+    const player = this.answeringPlayer(session);
+    if (!player) return this.error(connId, "UNAUTHORIZED");
     if (!(REACTION_EMOJIS as readonly string[]).includes(emoji)) return this.error(connId, "INVALID_ANSWER");
-    if (!this.limits.allow(`r:${session.playerId}`, REACTION_RATE_LIMIT, 1000, this.now())) {
+    if (!this.limits.allow(`r:${player.id}`, REACTION_RATE_LIMIT, 1000, this.now())) {
       return this.error(connId, "RATE_LIMITED");
     }
     return {
-      events: [{ to: "all", event: { type: "REACTION_BURST", playerId: session.playerId, emoji } }],
+      events: [{ to: "all", event: { type: "REACTION_BURST", playerId: player.id, emoji } }],
       alarmAt: this.currentAlarmAt(),
       snapshot: false,
     };
@@ -711,7 +728,7 @@ export class Room {
     const durationMs = this.room.round.answerMs;
     const endsAt = this.room.round.endsAt ?? now;
     const deltas = Object.values(this.room.players)
-      .filter((p) => p.profileSet)
+      .filter((p) => p.profileSet || (this.room!.hostPlays && p.isHostPlayer))
       .map((player) => {
         const sub = this.room!.round!.submissions[player.id];
         if (!sub) {
@@ -772,6 +789,51 @@ export class Room {
     return TIMERS_MS[slice];
   }
 
+  private answeringPlayer(session: ConnSession | undefined): InternalPlayer | undefined {
+    if (!this.room || !session) return undefined;
+    if (session.playerId && this.room.players[session.playerId]) return this.room.players[session.playerId];
+    if (session.roles.includes("host") && this.room.hostPlays) {
+      const hostPlayer = Object.values(this.room.players).find((p) => p.isHostPlayer);
+      if (hostPlayer) {
+        session.playerId = hostPlayer.id;
+        if (!session.roles.includes("player")) session.roles = ["host", "player"];
+        return hostPlayer;
+      }
+    }
+    return undefined;
+  }
+
+  private connectedParticipants(): InternalPlayer[] {
+    if (!this.room) return [];
+    return Object.values(this.room.players).filter((p) => {
+      if (!p.connected) return false;
+      if (p.profileSet) return true;
+      return this.room!.hostPlays && p.isHostPlayer;
+    });
+  }
+
+  private ensureHostReady() {
+    if (!this.room?.hostPlays) return;
+    const hostPlayer = Object.values(this.room.players).find((p) => p.isHostPlayer);
+    if (!hostPlayer || hostPlayer.profileSet) return;
+    hostPlayer.nickname = this.uniqueNickname("Anfitrião");
+    hostPlayer.profileSet = true;
+  }
+
+  private uniqueNickname(base: string): string {
+    const taken = new Set(
+      Object.values(this.room?.players ?? {})
+        .filter((p) => p.profileSet)
+        .map((p) => p.nickname.toLowerCase()),
+    );
+    if (!taken.has(base.toLowerCase())) return base;
+    for (let i = 2; i < 30; i++) {
+      const next = (base.slice(0, 12) + String(i)).slice(0, 14);
+      if (!taken.has(next.toLowerCase())) return next;
+    }
+    return base.slice(0, 12) + "x";
+  }
+
   private addPlayer(sessionToken: string, isHostPlayer: boolean): InternalPlayer {
     void sessionToken;
     const id = randomId();
@@ -825,7 +887,7 @@ export class Room {
       return tvView(this.room, now, showKey);
     }
     if (session.roles.includes("host")) {
-      const player = session.playerId ? this.room.players[session.playerId] : undefined;
+      const player = this.answeringPlayer(session);
       return hostView(this.room, now, player);
     }
     if (session.playerId && this.room.players[session.playerId]) {

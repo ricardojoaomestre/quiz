@@ -292,6 +292,7 @@ export default function TvRoomPage() {
                 payload={view.round.tv}
                 goAt={view.round.goAt}
                 visibleUntil={view.round.visibleUntil}
+                playbackEndsAt={view.round.playbackEndsAt}
                 serverNow={sock ? sock.clock.serverNow() : now}
                 phase={phaseName}
                 roundIndex={view.round.index}

@@ -5,6 +5,25 @@ function intent(type: string, extra: Record<string, unknown> = {}) {
   return { v: 1, type, ...extra };
 }
 
+function answerPayload(round: { type: string; private: unknown }): unknown {
+  const priv = round.private as {
+    answer?: number;
+    correctId?: string;
+    count?: number;
+    sequence?: string[];
+    oddIndex?: number;
+    percent?: number;
+  };
+  if (round.type === "trivia") return priv.correctId;
+  if (round.type === "count_objects") return priv.count;
+  if (round.type === "memory_sequence") return priv.sequence;
+  if (round.type === "odd_colour") return priv.oddIndex;
+  if (round.type === "estimate_pct") return priv.percent;
+  if (round.type === "reaction") return { reactionMs: 220, falseStart: false };
+  if (round.type === "balance_scales") return priv.answer;
+  return priv.answer ?? 1;
+}
+
 async function boot() {
   let now = 1_000_000;
   const room = new Room("K7QM", { now: () => now, shortGame: true });
@@ -266,6 +285,77 @@ describe("room lifecycle", () => {
       }
     }
     expect(limited).toBe(true);
+  });
+
+  it("scores a playing host and keeps the round open until every participant answers", async () => {
+    const { room, welcome } = await boot();
+    room.connect("h");
+    await room.handle("h", intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey }));
+    await room.handle("h", intent("SET_HOST_PLAYS", { hostPlays: true }));
+    await room.handle("h", intent("SET_PROFILE", { nickname: "Chefe", avatarId: "sunshine-crown" }));
+    room.connect("p1");
+    await room.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
+    await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "cobalt-none" }));
+    await room.handle("h", intent("HOST_ACTION", { action: "START" }));
+    room.room!.phase = "ANSWERING";
+    room.room!.phaseEndsAt = 2_000_000;
+    room.room!.round!.playbackEndsAt = undefined;
+    room.room!.round!.goAt = 0;
+    const payload = answerPayload(room.room!.round!);
+    await room.handle("p1", intent("SUBMIT_ANSWER", { payload }));
+    expect(room.room!.phase).toBe("ANSWERING");
+    const hostView = room.viewFor("h") as { you?: { id: string; nickname: string }; round?: { phone?: unknown }; submitted?: boolean };
+    expect(hostView.you?.nickname).toBe("Chefe");
+    expect(hostView.round?.phone).toBeTruthy();
+    expect(hostView.submitted).toBe(false);
+    await room.handle("h", intent("SUBMIT_ANSWER", { payload }));
+    expect(room.room!.phase).toBe("REVEAL");
+    const host = Object.values(room.room!.players).find((p) => p.isHostPlayer);
+    const ana = Object.values(room.room!.players).find((p) => p.nickname === "Ana");
+    expect(host?.score).toBeGreaterThan(0);
+    expect(ana?.score).toBeGreaterThan(0);
+    const deltas = room.room!.round!.deltas;
+    expect(deltas.some((d) => d.playerId === host!.id && d.points > 0)).toBe(true);
+    const board = room.viewFor("tv") as { players: Array<{ nickname: string; score: number }> };
+    expect(board.players.some((p) => p.nickname === "Chefe" && p.score > 0)).toBe(true);
+  });
+
+  it("closes early only after every connected participant has answered", async () => {
+    const { room, welcome } = await boot();
+    room.connect("h");
+    await room.handle("h", intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey }));
+    room.connect("p1");
+    await room.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
+    await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "cobalt-none" }));
+    room.connect("p2");
+    await room.handle("p2", intent("HELLO", { role: "player", roomCode: "K7QM" }));
+    await room.handle("p2", intent("SET_PROFILE", { nickname: "Rui", avatarId: "coral-hat" }));
+    await room.handle("h", intent("HOST_ACTION", { action: "START" }));
+    room.room!.phase = "ANSWERING";
+    room.room!.phaseEndsAt = 2_000_000;
+    room.room!.round!.playbackEndsAt = undefined;
+    room.room!.round!.goAt = 0;
+    const payload = answerPayload(room.room!.round!);
+    await room.handle("p1", intent("SUBMIT_ANSWER", { payload }));
+    expect(room.room!.phase).toBe("ANSWERING");
+    await room.handle("p2", intent("SUBMIT_ANSWER", { payload }));
+    expect(room.room!.phase).toBe("REVEAL");
+  });
+
+  it("does not close a one-player round just because the host is also in the room without playing", async () => {
+    const { room, welcome } = await boot();
+    room.connect("h");
+    await room.handle("h", intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey }));
+    room.connect("p1");
+    await room.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
+    await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "cobalt-none" }));
+    await room.handle("h", intent("HOST_ACTION", { action: "START" }));
+    room.room!.phase = "ANSWERING";
+    room.room!.phaseEndsAt = 2_000_000;
+    room.room!.round!.playbackEndsAt = undefined;
+    room.room!.round!.goAt = 0;
+    await room.handle("p1", intent("SUBMIT_ANSWER", { payload: answerPayload(room.room!.round!) }));
+    expect(room.room!.phase).toBe("REVEAL");
   });
 
   it("caps the room at 20 players", async () => {

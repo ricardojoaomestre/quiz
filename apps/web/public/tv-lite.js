@@ -9,9 +9,6 @@
   var statusText = "Pronto";
   var reconnectTimer = null;
   var closed = false;
-  var memoryTimer = null;
-  var memoryIndex = -1;
-  var memoryRound = -1;
   var tickTimer = null;
   var clockOffset = 0;
 
@@ -115,7 +112,6 @@
       if (data.type === "STATE") {
         view = data.view;
         if (view && view.hostKey) hostKey = view.hostKey;
-        maybeStartMemory();
         render();
       }
       if (data.type === "PLAYER_LOCKED_IN" && view && view.round) {
@@ -377,28 +373,33 @@
     return html;
   }
 
-  function maybeStartMemory() {
-    if (!view || !view.round || view.round.type !== "memory_sequence") return;
-    if (view.phase !== "ANSWERING") {
-      memoryIndex = -1;
-      return;
-    }
-    if (memoryRound === view.round.index && memoryTimer) return;
-    memoryRound = view.round.index;
-    memoryIndex = 0;
-    if (memoryTimer) window.clearInterval(memoryTimer);
-    var data = (view.round.tv && view.round.tv.data) || {};
+  function memoryColour(sym) {
+    if (sym === "vermelho") return "#E03131";
+    if (sym === "azul") return "#3B5BDB";
+    if (sym === "verde") return "#2F9E44";
+    if (sym === "amarelo") return "#F59F00";
+    return "";
+  }
+
+  function memoryFrame(round) {
+    var data = (round.tv && round.tv.data) || {};
     var sequence = data.sequence || [];
-    var symbolMs = data.symbolMs || 600;
-    memoryTimer = window.setInterval(function () {
-      memoryIndex += 1;
-      if (memoryIndex >= sequence.length) {
-        window.clearInterval(memoryTimer);
-        memoryTimer = null;
-        memoryIndex = -2;
-      }
-      render();
-    }, symbolMs);
+    var symbolMs = data.symbolMs || 1200;
+    var gapMs = data.gapMs || 250;
+    var attentionMs = data.attentionMs || 3000;
+    var playbackMs = data.playbackMs || attentionMs + sequence.length * (symbolMs + gapMs);
+    var now = Date.now() + clockOffset;
+    if (!round.playbackEndsAt) return { kind: "ready" };
+    var elapsed = now - (round.playbackEndsAt - playbackMs);
+    if (elapsed < attentionMs) {
+      return { kind: "attention", count: Math.max(1, Math.ceil((attentionMs - elapsed) / 1000)) };
+    }
+    var playElapsed = elapsed - attentionMs;
+    var step = symbolMs + gapMs;
+    var idx = Math.floor(playElapsed / step);
+    if (idx >= sequence.length) return { kind: "answer" };
+    var showing = playElapsed - idx * step < symbolMs;
+    return { kind: "symbol", symbol: showing ? sequence[idx] || "" : "", showing: showing };
   }
 
   function challengeHtml(round, reveal) {
@@ -420,14 +421,30 @@
     }
     if (round.type === "estimate_pct") html += dotsSvg(data.dots || []);
     if (round.type === "memory_sequence") {
-      var seq = data.sequence || [];
-      var label = "Prepara-te";
-      if (view.phase === "ANSWERING") {
-        if (memoryIndex >= 0) label = seq[memoryIndex] || "";
-        else if (memoryIndex === -2) label = "Agora responde!";
+      if (reveal && round.reveal) {
+        html += "<div class='seq-line'>" + esc((round.reveal.sequence || []).join(" · ")) + "</div>";
+      } else if (view.phase !== "ANSWERING") {
+        html += "<div class='seq-line'>Prepara-te</div>";
+      } else {
+        var frame = memoryFrame(round);
+        if (frame.kind === "attention") {
+          html += "<div class='seq-line'>Olhem para a TV! 👀</div><div class='code'>" + frame.count + "</div>";
+        } else if (frame.kind === "answer") {
+          html += "<div class='seq-line'>Agora responde!</div>";
+        } else {
+          var colour = memoryColour(frame.symbol);
+          if (colour && frame.showing) {
+            html +=
+              "<div style='width:86vw;height:42vh;margin:12px auto;background:" +
+              colour +
+              ";border-radius:18px'></div><p class='prompt'>" +
+              esc(frame.symbol) +
+              "</p>";
+          } else {
+            html += "<div class='seq-line'>" + esc(frame.showing ? frame.symbol : " ") + "</div>";
+          }
+        }
       }
-      if (reveal && round.reveal) label = (round.reveal.sequence || []).join(" · ");
-      html += "<div class='seq-line'>" + esc(label) + "</div>";
     }
     if (round.type === "reaction") {
       var green = round.goAt && Date.now() + clockOffset >= round.goAt;
@@ -576,7 +593,8 @@
         if (
           view &&
           view.round &&
-          ((view.phase === "ANSWERING" && (view.round.type === "reaction" || view.round.type === "count_objects")) ||
+          ((view.phase === "ANSWERING" &&
+            (view.round.type === "reaction" || view.round.type === "count_objects" || view.round.type === "memory_sequence")) ||
             view.phase === "ROUND_INTRO")
         ) {
           render();

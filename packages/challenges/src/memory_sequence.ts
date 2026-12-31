@@ -10,20 +10,44 @@ export interface MemoryPrivate {
   playbackMs: number;
 }
 
+export function memoryPlaybackMs(length: number): number {
+  return TIMERS_MS.memory_attention + length * TIMERS_MS.memory_symbol + length * TIMERS_MS.memory_gap;
+}
+
 export const memorySequence: ChallengeModule<
   MemoryPrivate,
-  { prompt: string; sequence: MemorySymbol[]; symbolMs: number },
-  { kind: "sequence"; prompt: string; alphabet: MemorySymbol[]; length: number; playbackMs: number },
+  {
+    prompt: string;
+    sequence: MemorySymbol[];
+    symbolMs: number;
+    gapMs: number;
+    attentionMs: number;
+    playbackMs: number;
+  },
+  {
+    kind: "sequence";
+    prompt: string;
+    alphabet: MemorySymbol[];
+    length: number;
+    playbackMs: number;
+  },
   MemorySymbol[]
 > = {
   type: "memory_sequence",
   generate(input, rng) {
     const length = input.difficulty === 1 ? 3 : input.difficulty === 2 ? 4 : 6;
     const sequence = Array.from({ length }, () => rng.pick([...MEMORY_ALPHABET]));
-    const playbackMs = length * TIMERS_MS.memory_symbol;
+    const playbackMs = memoryPlaybackMs(length);
     return {
       private: { sequence, playbackMs },
-      tv: { prompt: "Memoriza a sequência", sequence, symbolMs: TIMERS_MS.memory_symbol },
+      tv: {
+        prompt: "Memoriza a sequência",
+        sequence,
+        symbolMs: TIMERS_MS.memory_symbol,
+        gapMs: TIMERS_MS.memory_gap,
+        attentionMs: TIMERS_MS.memory_attention,
+        playbackMs,
+      },
       phone: {
         kind: "sequence",
         prompt: "Repete a sequência",
