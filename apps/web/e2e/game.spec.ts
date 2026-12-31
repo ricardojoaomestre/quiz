@@ -26,7 +26,10 @@ async function joinPlayer(browser: Browser, roomCode: string, nickname: string, 
   const sockets = trackSockets(page);
   await page.goto("/j/" + roomCode);
   await page.getByTestId("nickname").fill(nickname);
-  await page.getByTestId("avatar-" + avatar).click();
+  const color = avatar.split("-")[0] || "cobalt";
+  const accessory = avatar.split("-")[1] || "none";
+  await page.getByTestId("color-" + color).click();
+  await page.getByTestId("accessory-" + accessory).click();
   await page.getByTestId("join-submit").click();
   await expect(page.getByTestId("play-page")).toBeVisible();
   await expect(page.getByText(nickname)).toBeVisible();
@@ -88,9 +91,9 @@ test("TV + host + 3 players can finish a short game", async ({ browser }) => {
   await expectNoRateLimit(host);
   await expect.poll(() => openPartySockets(hostSockets).length).toBe(1);
 
-  const p1 = await joinPlayer(browser, roomCode, "Ana", "raposa");
-  const p2 = await joinPlayer(browser, roomCode, "Rui", "polvo");
-  const p3 = await joinPlayer(browser, roomCode, "Ines", "cacto");
+  const p1 = await joinPlayer(browser, roomCode, "Ana", "cobalt-none");
+  const p2 = await joinPlayer(browser, roomCode, "Rui", "coral-hat");
+  const p3 = await joinPlayer(browser, roomCode, "Ines", "mint-glasses");
 
   const p1ReloadSockets = trackSockets(p1);
   await p1.reload();
@@ -124,7 +127,7 @@ test("TV + host + 3 players can finish a short game", async ({ browser }) => {
     await host.getByTestId("host-next").click();
   }
 
-  await expect(tv.getByText("Pódio").or(tv.locator(".podium"))).toBeVisible({ timeout: 20_000 });
+  await expect(tv.getByTestId("podium-stage")).toBeVisible({ timeout: 20_000 });
   await host.getByTestId("host-again").click();
   await expect(tv.getByText("À espera do anfitrião")).toBeVisible();
   await expectNoRateLimit(tv);
@@ -156,7 +159,7 @@ test("each client keeps one party socket and never shows RATE_LIMITED", async ({
   await expectNoRateLimit(host);
   await expect.poll(() => openPartySockets(hostSockets).length).toBe(1);
 
-  const player = await joinPlayer(browser, roomCode, "Ana", "raposa");
+  const player = await joinPlayer(browser, roomCode, "Ana", "cobalt-none");
   const playSockets = trackSockets(player);
   await player.reload();
   await expect(player.getByTestId("play-page")).toBeVisible();
@@ -179,12 +182,12 @@ test("kicked player can rejoin with a new seat", async ({ browser }) => {
   const hostKey = await tv.evaluate((code) => window.localStorage.getItem("quiz:host-preview:" + code), roomCode);
   const host = await (await browser.newContext()).newPage();
   await host.goto("/h/" + roomCode + "?k=" + hostKey);
-  const player = await joinPlayer(browser, roomCode, "Ana", "raposa");
+  const player = await joinPlayer(browser, roomCode, "Ana", "cobalt-none");
   await host.getByRole("button", { name: "Expulsar" }).click();
   await expect(player.getByTestId("nickname")).toBeVisible({ timeout: 10_000 });
   await expect(player.getByText("Foste expulso")).toBeVisible();
   await player.getByTestId("nickname").fill("Ana");
-  await player.getByTestId("avatar-raposa").click();
+  await player.getByTestId("color-cobalt").click();
   await player.getByTestId("join-submit").click();
   await expect(player.getByTestId("play-page")).toBeVisible();
   await expectNoRateLimit(player);

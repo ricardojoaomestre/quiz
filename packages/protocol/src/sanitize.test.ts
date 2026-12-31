@@ -27,7 +27,8 @@ describe("sanitizeNickname", () => {
 
 describe("avatars", () => {
   it("accepts catalog ids", () => {
-    expect(isAvatarId("raposa")).toBe(true);
+    expect(isAvatarId("cobalt-none")).toBe(true);
+    expect(isAvatarId("raposa")).toBe(false);
     expect(isAvatarId("dragon")).toBe(false);
   });
 });

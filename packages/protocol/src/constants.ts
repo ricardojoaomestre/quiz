@@ -7,19 +7,46 @@ export const MAX_PLAYERS = 20;
 export const NICKNAME_MIN = 2;
 export const NICKNAME_MAX = 14;
 
+export const MASCOT_COLORS = ["cobalt", "coral", "sunshine", "mint", "grape", "sky"] as const;
+export const MASCOT_ACCESSORIES = ["none", "glasses", "hat", "headphones", "crown", "bowtie"] as const;
+
 export const AVATAR_IDS = [
-  "raposa",
-  "polvo",
-  "cacto",
-  "foguetão",
-  "limão",
-  "coruja",
-  "bota",
-  "cometa",
-  "sardinha",
-  "troféu",
-  "nuvem",
-  "dado",
+  "cobalt-none",
+  "cobalt-glasses",
+  "cobalt-hat",
+  "cobalt-headphones",
+  "cobalt-crown",
+  "cobalt-bowtie",
+  "coral-none",
+  "coral-glasses",
+  "coral-hat",
+  "coral-headphones",
+  "coral-crown",
+  "coral-bowtie",
+  "sunshine-none",
+  "sunshine-glasses",
+  "sunshine-hat",
+  "sunshine-headphones",
+  "sunshine-crown",
+  "sunshine-bowtie",
+  "mint-none",
+  "mint-glasses",
+  "mint-hat",
+  "mint-headphones",
+  "mint-crown",
+  "mint-bowtie",
+  "grape-none",
+  "grape-glasses",
+  "grape-hat",
+  "grape-headphones",
+  "grape-crown",
+  "grape-bowtie",
+  "sky-none",
+  "sky-glasses",
+  "sky-hat",
+  "sky-headphones",
+  "sky-crown",
+  "sky-bowtie",
 ] as const;
 
 export const REACTION_EMOJIS = ["👏", "😂", "🔥", "😮", "❤️", "🎉"] as const;
