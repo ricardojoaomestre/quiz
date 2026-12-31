@@ -2,7 +2,13 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { PhoneInputSpec } from "@quiz/protocol";
-import { readStore, writeStore } from "@/lib/party";
+import {
+  browserDraftStore,
+  clearLegacyDraft,
+  numericSubmitValue,
+  readDraft,
+  writeDraft,
+} from "@/lib/drafts";
 
 export function PhoneInput({
   spec,
@@ -11,6 +17,8 @@ export function PhoneInput({
   goAt,
   serverNow,
   draftKey,
+  roomCode,
+  roundIndex,
   onSubmit,
 }: {
   spec: PhoneInputSpec;
@@ -19,8 +27,17 @@ export function PhoneInput({
   goAt?: number;
   serverNow: () => number;
   draftKey?: string;
+  roomCode?: string;
+  roundIndex?: number;
   onSubmit: (payload: unknown) => void;
 }) {
+  useEffect(
+    function () {
+      if (roomCode == null || roundIndex == null) return;
+      clearLegacyDraft(browserDraftStore(), roomCode, roundIndex);
+    },
+    [roomCode, roundIndex],
+  );
   const data = spec.data as Record<string, unknown>;
   if (spec.kind === "numeric") {
     return (
@@ -106,16 +123,21 @@ export function PhoneInput({
   return <p>Desafio desconhecido.</p>;
 }
 
-function useDraft(draftKey: string | undefined, fallback: string): [string, (value: string) => void] {
+function useDraft(
+  draftKey: string | undefined,
+  kind: "numeric" | "slider",
+  fallback: string,
+): [string, (value: string) => void] {
   const [value, setValue] = useState(function () {
     if (!draftKey) return fallback;
-    return readStore(draftKey) || fallback;
+    const stored = readDraft(browserDraftStore(), draftKey, kind);
+    return typeof stored === "string" ? stored : fallback;
   });
   return [
     value,
     function (next: string) {
       setValue(next);
-      if (draftKey) writeStore(draftKey, next);
+      if (draftKey) writeDraft(browserDraftStore(), draftKey, next);
     },
   ];
 }
@@ -129,7 +151,8 @@ function Numeric({
   draftKey?: string;
   onSubmit: (payload: unknown) => void;
 }) {
-  const [value, setValue] = useDraft(draftKey, "");
+  const [value, setValue] = useDraft(draftKey, "numeric", "");
+  const canSubmit = numericSubmitValue(value) !== null;
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   function focusInput() {
@@ -169,8 +192,8 @@ function Numeric({
 
   function submit() {
     if (disabled) return;
-    const n = Number(value);
-    if (!Number.isFinite(n)) {
+    const n = numericSubmitValue(value);
+    if (n === null) {
       focusInput();
       return;
     }
@@ -206,7 +229,7 @@ function Numeric({
         autoFocus
         disabled={disabled}
       />
-      <button className="btn" data-testid="submit-answer" disabled={disabled} type="submit">
+      <button className="btn" data-testid="submit-answer" disabled={disabled || !canSubmit} type="submit">
         Enviar
       </button>
     </form>
@@ -222,8 +245,9 @@ function Slider({
   draftKey?: string;
   onSubmit: (payload: unknown) => void;
 }) {
-  const [raw, setRaw] = useDraft(draftKey, "50");
-  const value = Number(raw);
+  const [raw, setRaw] = useDraft(draftKey, "slider", "50");
+  const parsed = Number(raw);
+  const value = Number.isFinite(parsed) ? parsed : 50;
   return (
     <div className="stack">
       <input
@@ -266,12 +290,13 @@ function SequencePad({
   const [seq, setSeq] = useState<string[]>(function () {
     if (!draftKey) return [];
     try {
-      const raw = readStore(draftKey);
-      return raw ? (JSON.parse(raw) as string[]) : [];
+      const stored = readDraft(browserDraftStore(), draftKey, "sequence");
+      return Array.isArray(stored) ? stored : [];
     } catch {
       return [];
     }
   });
+  const shown = Array.isArray(seq) ? seq : [];
   const [now, setNow] = useState(function () {
     return serverNow();
   });
@@ -297,8 +322,9 @@ function SequencePad({
               disabled={disabled || locked}
               onClick={function () {
                 setSeq(function (prev) {
-                  const next = prev.concat([sym]).slice(0, length);
-                  if (draftKey) writeStore(draftKey, JSON.stringify(next));
+                  const base = Array.isArray(prev) ? prev : [];
+                  const next = base.concat([sym]).slice(0, length);
+                  if (draftKey) writeDraft(browserDraftStore(), draftKey, JSON.stringify(next));
                   return next;
                 });
               }}
@@ -308,13 +334,13 @@ function SequencePad({
           );
         })}
       </div>
-      <p className="phone-prompt">{seq.join(" · ")}</p>
+      <p className="phone-prompt">{shown.join(" · ")}</p>
       <div className="thumb-bar">
         <button
           className="btn"
           data-testid="submit-answer"
-          disabled={disabled || locked || seq.length === 0}
-          onClick={() => onSubmit(seq)}
+          disabled={disabled || locked || shown.length === 0}
+          onClick={() => onSubmit(shown)}
         >
           Enviar
         </button>

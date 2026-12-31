@@ -11,6 +11,7 @@ import { NextUpSplash } from "@/components/NextUpSplash";
 import { PhoneInput } from "@/components/PhoneInput";
 import { RoundHeader } from "@/components/RoundHeader";
 import { phoneResultLine } from "@/lib/results";
+import { draftStorageKey } from "@/lib/drafts";
 import { readStore, storageKey, writeStore } from "@/lib/party";
 import { connectRoom, type SocketHandle } from "@/lib/socket";
 
@@ -238,6 +239,7 @@ function HostInner() {
           ) : null}
           {answering && view.round && view.round.phone ? (
             <PhoneInput
+              key={draftStorageKey(roomCode, view.gameIndex, view.round.index, view.round.type)}
               spec={view.round.phone}
               disabled={false}
               playbackEndsAt={view.round.playbackEndsAt}
@@ -245,7 +247,9 @@ function HostInner() {
               serverNow={function () {
                 return sock ? sock.clock.serverNow() : Date.now();
               }}
-              draftKey={view.round ? "quiz:draft:" + roomCode + ":" + view.round.index : undefined}
+              draftKey={draftStorageKey(roomCode, view.gameIndex, view.round.index, view.round.type)}
+              roomCode={roomCode}
+              roundIndex={view.round.index}
               onSubmit={function (payload) {
                 if (sock) sock.send({ type: "SUBMIT_ANSWER", payload: payload });
               }}
