@@ -13,7 +13,7 @@ pnpm dev
 
 This starts the Next.js app on port 3000 and the PartyServer Worker on port 8787.
 
-1. Open [http://localhost:3000/tv](http://localhost:3000/tv) on the display and press **Ligar o ecrã** (TV remote OK, or click).
+1. Open [http://localhost:3000/tv](http://localhost:3000/tv) on the display and press **Ligar o ecrã** (TV remote OK, or click). If the TV browser cannot run the Next.js bundle, use [http://localhost:3000/tv-lite.html](http://localhost:3000/tv-lite.html).
 2. Host scans the host QR (or opens `/h/CODE?k=...`).
 3. Players scan the player QR or open `/j/CODE`.
 

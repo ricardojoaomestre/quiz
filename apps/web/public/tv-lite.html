@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Quiz de festa — TV</title>
+    <style>
+      html, body { margin: 0; padding: 0; background: #0b0b0b; color: #fff; font-family: Arial, Helvetica, sans-serif; }
+      .tv { min-height: 100vh; padding: 3vh 3vw; }
+      h1 { font-size: 6vw; margin: 0 0 2vh; }
+      h2 { font-size: 3.2vw; }
+      .code { font-size: 10vw; letter-spacing: 0.2em; font-weight: bold; }
+      .prompt { font-size: 3.4vw; }
+      .muted { color: #bbb; font-size: 2vw; }
+      .banner { background: #5d4037; padding: 10px 14px; margin-bottom: 12px; font-size: 2.4vw; }
+      .tv-ok { font-size: 3vw; padding: 2vh 4vw; min-width: 28vw; }
+      .tv-ok:focus { outline: 4px solid #ffd54f; }
+      .tv-players { margin-top: 2vh; }
+      .tv-player { display: inline-block; width: 12vw; margin: 0.6vw; padding: 0.8vw; background: #1a1a1a; text-align: center; font-size: 1.4vw; }
+      .tv-player.off { opacity: 0.45; }
+      .podium { font-size: 3vw; }
+    </style>
+  </head>
+  <body>
+    <main class="tv" id="app"></main>
+    <script src="/tv-lite.js"></script>
+  </body>
+</html>

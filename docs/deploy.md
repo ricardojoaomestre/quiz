@@ -12,6 +12,7 @@ pnpm dev
 - Web: http://localhost:3000
 - Party Worker: http://localhost:8787 (`/health`)
 - TV: http://localhost:3000/tv
+- Older smart-TV fallback: http://localhost:3000/tv-lite.html
 
 Phones on the same LAN must open the machine’s LAN IP, not `localhost`. If `NEXT_PUBLIC_PARTY_HOST` is unset, the browser uses `window.location.hostname:8787`.
 
