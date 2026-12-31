@@ -1,0 +1,30 @@
+{
+  "name": "quiz-party",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [{ "name": "Main", "class_name": "QuizRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["QuizRoom"] }],
+  "vars": {
+    "ALLOWED_ORIGINS": "http://localhost:3000,http://127.0.0.1:3000",
+    "QUIZ_SHORT_GAME": "0"
+  },
+  "env": {
+    "preview": {
+      "name": "quiz-party-preview",
+      "vars": {
+        "ALLOWED_ORIGINS": "http://localhost:3000,https://*.vercel.app",
+        "QUIZ_SHORT_GAME": "0"
+      }
+    },
+    "production": {
+      "name": "quiz-party",
+      "vars": {
+        "ALLOWED_ORIGINS": "https://example.com",
+        "QUIZ_SHORT_GAME": "0"
+      }
+    }
+  }
+}
