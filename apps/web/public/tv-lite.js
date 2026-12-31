@@ -183,7 +183,30 @@
     return String(text || "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;");
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function pageOrigin() {
+    return window.location.protocol + "//" + window.location.host;
+  }
+
+  function qrBlock(value, label, big) {
+    return (
+      "<div class='qr" +
+      (big ? " qr-big" : "") +
+      "'><img alt='" +
+      esc(label) +
+      "' src='/api/qr?d=" +
+      encodeURIComponent(value) +
+      "' width='" +
+      (big ? "420" : "280") +
+      "' height='" +
+      (big ? "420" : "280") +
+      "' /><div class='qr-label'>" +
+      esc(label) +
+      "</div></div>"
+    );
   }
 
   function countSvg(items) {
@@ -407,18 +430,17 @@
     html +=
       "<p><button id='reissue' class='tv-ok'>Novo QR do anfitrião</button></p>";
     if (view.phase === "LOBBY") {
-      html += "<h2>À espera do anfitrião</h2>";
-      html += "<p class='prompt'>Entra em " + window.location.host + "/j/" + view.roomCode + "</p>";
-      if (view.hostQrVisible && (view.hostKey || hostKey)) {
-        html +=
-          "<p class='prompt'>Anfitrião: " +
-          window.location.host +
-          "/h/" +
-          view.roomCode +
-          "?k=" +
-          (view.hostKey || hostKey) +
-          "</p>";
+      var joinUrl = pageOrigin() + "/j/" + view.roomCode;
+      var hostToken = view.hostKey || hostKey;
+      html += "<div class='lobby-lite'><div class='qr-row'>";
+      html += qrBlock(joinUrl, "Jogadores", true);
+      if (view.hostQrVisible && hostToken) {
+        html += qrBlock(pageOrigin() + "/h/" + view.roomCode + "?k=" + hostToken, "Anfitrião (uma vez)", false);
       }
+      html += "</div><div class='lobby-copy'>";
+      html += "<h2>À espera do anfitrião</h2>";
+      html += "<p class='join-url'>Entra em " + esc(window.location.host + "/j/" + view.roomCode) + "</p>";
+      html += "</div></div>";
     }
     if (view.round && view.phase !== "LOBBY" && view.phase !== "PODIUM") {
       html +=
