@@ -16,7 +16,11 @@ export class QuizRoom extends Server<Env> {
     const code = normalizeRoomCode(this.name);
     this.game = new Room(code, { shortGame: this.env.QUIZ_SHORT_GAME === "1" });
     const stored = await this.ctx.storage.get<InternalRoom>("room");
-    if (stored) this.game.restore(stored);
+    if (stored) {
+      this.game.restore(stored);
+      const alarmAt = this.game.restoreAlarmAt();
+      if (alarmAt) await this.ctx.storage.setAlarm(alarmAt);
+    }
   }
 
   async onConnect(connection: Connection, _ctx: ConnectionContext) {
@@ -32,7 +36,7 @@ export class QuizRoom extends Server<Env> {
       connection.send(JSON.stringify({ type: "ERROR", code: "UNKNOWN_INTENT", message: "Pedido inválido." }));
       return;
     }
-    const result = await this.ensure().handle(connection.id, parsed);
+    const result = await this.ctx.blockConcurrencyWhile(() => this.ensure().handle(connection.id, parsed));
     await this.apply(result);
   }
 

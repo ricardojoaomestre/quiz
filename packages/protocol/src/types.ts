@@ -59,6 +59,8 @@ export interface PlayerPublic {
   nickname: string;
   avatarId: AvatarId;
   score: number;
+  lastRoundPoints: number;
+  joinOrder: number;
   connected: boolean;
   isHostPlayer: boolean;
 }

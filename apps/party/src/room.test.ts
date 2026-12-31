@@ -117,6 +117,102 @@ describe("room lifecycle", () => {
     expect(restored.room!.phase).toBe("ROUND_INTRO");
   });
 
+  it("rejects a second live host until the TV reissues", async () => {
+    const { room, welcome } = await boot();
+    room.connect("h1");
+    await room.handle("h1", intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey }));
+    room.connect("h2");
+    const second = await room.handle("h2", intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey }));
+    expect(second.events[0]?.event).toMatchObject({ type: "ERROR", code: "HOST_ALREADY_CLAIMED" });
+    room.disconnect("h1");
+    room.connect("h3");
+    const reclaim = await room.handle("h3", intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey }));
+    expect(reclaim.events.some((e) => e.event.type === "WELCOME")).toBe(true);
+  });
+
+  it("shifts reaction and memory deadlines across pause", async () => {
+    const { room, welcome, tick } = await boot();
+    room.connect("h");
+    await room.handle("h", intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey }));
+    room.connect("p1");
+    await room.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
+    await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "raposa" }));
+    await room.handle("h", intent("HOST_ACTION", { action: "START" }));
+    room.room!.phase = "ANSWERING";
+    room.room!.round!.goAt = 1_000_500;
+    room.room!.round!.playbackEndsAt = 1_000_700;
+    room.room!.phaseEndsAt = 1_002_000;
+    await room.handle("h", intent("HOST_ACTION", { action: "PAUSE" }));
+    tick(400);
+    await room.handle("h", intent("HOST_ACTION", { action: "RESUME" }));
+    expect(room.room!.round!.goAt).toBe(1_000_900);
+    expect(room.room!.round!.playbackEndsAt).toBe(1_001_100);
+  });
+
+  it("marks players disconnected on restore and re-arms the deadline alarm", async () => {
+    const { room, welcome } = await boot();
+    room.connect("p1");
+    await room.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
+    const snap = room.snapshot()!;
+    snap.phase = "ANSWERING";
+    snap.phaseEndsAt = 1_234_000;
+    const restored = new Room("K7QM", { now: () => 1_000_000, shortGame: true });
+    restored.restore(snap);
+    expect(Object.values(restored.room!.players)[0]?.connected).toBe(false);
+    expect(restored.restoreAlarmAt()).toBe(1_234_000);
+    void welcome;
+  });
+
+  it("uses a server-only round seed", async () => {
+    const { room, welcome } = await boot();
+    room.connect("h");
+    await room.handle("h", intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey }));
+    room.connect("p1");
+    await room.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
+    await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "raposa" }));
+    await room.handle("h", intent("HOST_ACTION", { action: "START" }));
+    expect(room.room!.round!.seed.includes("K7QM")).toBe(false);
+    expect(room.room!.round!.seed.length).toBeGreaterThan(16);
+  });
+
+  it("broadcasts lock-in state to the TV", async () => {
+    const { room, welcome } = await boot();
+    room.connect("h");
+    await room.handle("h", intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey }));
+    room.connect("p1");
+    await room.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
+    await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "raposa" }));
+    room.connect("p2");
+    await room.handle("p2", intent("HELLO", { role: "player", roomCode: "K7QM" }));
+    await room.handle("p2", intent("SET_PROFILE", { nickname: "Rui", avatarId: "polvo" }));
+    await room.handle("h", intent("HOST_ACTION", { action: "START" }));
+    room.room!.phase = "ANSWERING";
+    room.room!.phaseEndsAt = 2_000_000;
+    const priv = room.room!.round!.private as { answer?: number; correctId?: string; count?: number };
+    const payload = priv.answer ?? priv.correctId ?? priv.count ?? 1;
+    const submitted = await room.handle("p1", intent("SUBMIT_ANSWER", { payload }));
+    const tvState = submitted.events.find((e) => e.to === "tv" && e.event.type === "STATE");
+    expect(tvState).toBeTruthy();
+    const view = (tvState!.event as { view: { round: { lockedIn: string[] } } }).view;
+    expect(view.round.lockedIn.length).toBe(1);
+  });
+
+  it("lets a kicked nickname join again as a new seat", async () => {
+    const { room, welcome } = await boot();
+    room.connect("h");
+    await room.handle("h", intent("HELLO", { role: "host", roomCode: "K7QM", hostKey: welcome.hostKey }));
+    room.connect("p1");
+    const join = await room.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
+    const playerId = (join.events.find((e) => e.event.type === "WELCOME")?.event as { playerId: string }).playerId;
+    await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "raposa" }));
+    await room.handle("h", intent("HOST_ACTION", { action: "KICK", targetPlayerId: playerId }));
+    room.connect("p2");
+    const again = await room.handle("p2", intent("HELLO", { role: "player", roomCode: "K7QM" }));
+    expect(again.events.some((e) => e.event.type === "WELCOME")).toBe(true);
+    await room.handle("p2", intent("SET_PROFILE", { nickname: "Ana", avatarId: "raposa" }));
+    expect(Object.values(room.room!.players).some((p) => p.nickname === "Ana")).toBe(true);
+  });
+
   it("caps the room at 20 players", async () => {
     const { room } = await boot();
     for (let i = 0; i < 20; i++) {

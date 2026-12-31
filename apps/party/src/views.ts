@@ -20,6 +20,8 @@ export function toPublic(player: InternalPlayer): PlayerPublic {
     nickname: player.nickname,
     avatarId: player.avatarId,
     score: player.score,
+    lastRoundPoints: player.lastRoundPoints,
+    joinOrder: player.joinOrder,
     connected: player.connected,
     isHostPlayer: player.isHostPlayer,
   };
