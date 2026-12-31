@@ -45,7 +45,12 @@ export default {
     const routed = await routePartykitRequest(request, env, {
       onBeforeConnect: (req) => {
         const reqOrigin = req.headers.get("Origin");
-        if (!originAllowed(reqOrigin, env.ALLOWED_ORIGINS, { allowLanOrigins: lanEnabled(env) })) {
+        if (
+          !originAllowed(reqOrigin, env.ALLOWED_ORIGINS, {
+            allowLanOrigins: lanEnabled(env),
+            allowMissingOrigin: lanEnabled(env),
+          })
+        ) {
           return new Response("Origin not allowed", { status: 403 });
         }
         const ip = req.headers.get("CF-Connecting-IP") ?? "local";
@@ -64,7 +69,13 @@ export default {
 
 function corsHeaders(origin: string | null, env: Env): Headers {
   const headers = new Headers();
-  if (origin && originAllowed(origin, env.ALLOWED_ORIGINS, { allowLanOrigins: lanEnabled(env) })) {
+  if (
+    origin &&
+    originAllowed(origin, env.ALLOWED_ORIGINS, {
+      allowLanOrigins: lanEnabled(env),
+      allowMissingOrigin: lanEnabled(env),
+    })
+  ) {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Vary", "Origin");
   }

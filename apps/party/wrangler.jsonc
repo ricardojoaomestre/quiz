@@ -16,7 +16,7 @@
     "preview": {
       "name": "quiz-party-preview",
       "vars": {
-        "ALLOWED_ORIGINS": "http://localhost:3000,http://127.0.0.1:3000,https://*.vercel.app",
+        "ALLOWED_ORIGINS": "https://quiz.vercel.app,https://quiz-*-team-slug.vercel.app",
         "ALLOW_LAN_ORIGINS": "0",
         "QUIZ_SHORT_GAME": "0"
       }
