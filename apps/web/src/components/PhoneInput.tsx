@@ -9,6 +9,7 @@ import {
   readDraft,
   writeDraft,
 } from "@/lib/drafts";
+import { MEMORY_COLOURS, isMemoryColour, memoryColourInk } from "@/lib/memoryColours";
 
 export function PhoneInput({
   spec,
@@ -309,17 +310,21 @@ function SequencePad({
     };
   }, [serverNow]);
   const locked = Boolean(playbackEndsAt && now < playbackEndsAt);
+  const colours = alphabet.length > 0 && alphabet.every(isMemoryColour);
   return (
     <div>
-      <p className="phone-prompt">{locked ? "Olha para a TV…" : prompt}</p>
-      <div className="pad">
+      <p className="phone-prompt">{locked ? "Olha para a TV!" : prompt}</p>
+      <div className={"pad" + (colours ? " colour-pad" : "")}>
         {alphabet.map(function (sym) {
+          const colour = MEMORY_COLOURS[sym];
           return (
             <button
               key={sym}
-              className="btn"
+              className={"btn" + (colour ? " colour-swatch" : "")}
               data-testid={"seq-" + sym}
+              aria-label={sym}
               disabled={disabled || locked}
+              style={colour ? { background: colour, color: memoryColourInk(sym), borderColor: colour } : undefined}
               onClick={function () {
                 setSeq(function (prev) {
                   const base = Array.isArray(prev) ? prev : [];
@@ -329,12 +334,20 @@ function SequencePad({
                 });
               }}
             >
-              {sym}
+              {colour ? <span className="sr-only">{sym}</span> : sym}
             </button>
           );
         })}
       </div>
-      <p className="phone-prompt">{shown.join(" · ")}</p>
+      {colours ? (
+        <div className="seq-swatches" aria-label={shown.join(", ")}>
+          {shown.map(function (sym, i) {
+            return <span key={sym + i} className="seq-swatch" style={{ background: MEMORY_COLOURS[sym] }} title={sym} />;
+          })}
+        </div>
+      ) : (
+        <p className="phone-prompt">{shown.join(" · ")}</p>
+      )}
       <div className="thumb-bar">
         <button
           className="btn"

@@ -3,6 +3,7 @@
 import type { PlayerPublic, RoundPublic, ScoreDelta } from "@quiz/protocol";
 import { Mascot } from "@/components/Mascot";
 import { ScalesList, type Scale } from "@/components/TvChallenge";
+import { MEMORY_COLOURS, isMemoryColour, memoryColourInk } from "@/lib/memoryColours";
 import { playerRoundLabel } from "@/lib/results";
 
 export function TvReveal({
@@ -54,9 +55,7 @@ export function TvReveal({
         />
       ) : null}
       {round.type === "estimate_pct" ? <p className="tv-hero-num">{String(reveal.percent)}%</p> : null}
-      {round.type === "memory_sequence" ? (
-        <p className="tv-hero-num tv-memory-answer">{((reveal.sequence as string[]) || []).join(" · ")}</p>
-      ) : null}
+      {round.type === "memory_sequence" ? <MemoryReveal sequence={(reveal.sequence as string[]) || []} /> : null}
       {round.type === "trivia" ? <TriviaReveal reveal={reveal} answers={round.answers || []} /> : null}
       {numeric ? (
         <div className="number-stage">
@@ -296,6 +295,27 @@ function CrownMark() {
       <circle cx="32" cy="8" r="2.4" fill="#FF6B6B" />
     </svg>
   );
+}
+
+function MemoryReveal({ sequence }: { sequence: string[] }) {
+  if (sequence.length > 0 && sequence.every(isMemoryColour)) {
+    return (
+      <div className="memory-reveal-row" data-testid="memory-reveal">
+        {sequence.map(function (sym, i) {
+          return (
+            <div
+              key={sym + i}
+              className="memory-reveal-chip"
+              style={{ background: MEMORY_COLOURS[sym], color: memoryColourInk(sym) }}
+            >
+              <span>{sym}</span>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+  return <p className="tv-hero-num tv-memory-answer">{sequence.join(" · ")}</p>;
 }
 
 function RoundScores({

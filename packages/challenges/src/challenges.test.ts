@@ -181,6 +181,19 @@ describe("memory_sequence", () => {
     });
     expect(partial.accuracy).toBeCloseTo(1 / priv.sequence.length);
   });
+
+  it("holds an attention window, then plays each item slowly", () => {
+    const g = gen("memory_sequence", "mem-pace", 1);
+    const priv = g.private as { sequence: string[]; playbackMs: number };
+    const tv = g.tv as { symbolMs: number; gapMs: number; attentionMs: number; playbackMs: number };
+    expect(tv.attentionMs).toBe(3000);
+    expect(tv.symbolMs).toBe(1200);
+    expect(tv.gapMs).toBe(250);
+    expect(priv.sequence).toHaveLength(3);
+    expect(priv.playbackMs).toBe(3000 + 3 * 1200 + 3 * 250);
+    expect(tv.playbackMs).toBe(priv.playbackMs);
+    expect(g.answerMs).toBe(priv.playbackMs + 15_000);
+  });
 });
 
 describe("estimate_pct", () => {
