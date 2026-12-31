@@ -25,4 +25,17 @@ describe("origin allowlist", () => {
     expect(originAllowed("https://quiz-git-main.vercel.app", preview)).toBe(true);
     expect(originAllowed("https://evil.example", preview)).toBe(false);
   });
+
+  it("scopes a project preview pattern and rejects other vercel apps", () => {
+    const preview = "https://quiz.vercel.app,https://quiz-*-teamslug.vercel.app";
+    expect(originAllowed("https://quiz.vercel.app", preview)).toBe(true);
+    expect(originAllowed("https://quiz-git-main-teamslug.vercel.app", preview)).toBe(true);
+    expect(originAllowed("https://other-git-main-teamslug.vercel.app", preview)).toBe(false);
+    expect(originAllowed("https://quiz-git-main-otherteam.vercel.app", preview)).toBe(false);
+  });
+
+  it("rejects a missing Origin unless explicitly allowed", () => {
+    expect(originAllowed(null, local)).toBe(false);
+    expect(originAllowed(null, local, { allowMissingOrigin: true })).toBe(true);
+  });
 });

@@ -1,9 +1,9 @@
 export function originAllowed(
   origin: string | null,
   allowed: string,
-  options: { allowLanOrigins?: boolean } = {},
+  options: { allowLanOrigins?: boolean; allowMissingOrigin?: boolean } = {},
 ): boolean {
-  if (!origin) return true;
+  if (!origin) return Boolean(options.allowMissingOrigin);
   const list = allowed
     .split(",")
     .map((s) => s.trim())
