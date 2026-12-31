@@ -19,6 +19,14 @@ export function readStore(key: string): string | null {
   }
 }
 
+export function clearStore(key: string): void {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // ignore
+  }
+}
+
 export function writeStore(key: string, value: string): void {
   try {
     window.localStorage.setItem(key, value);

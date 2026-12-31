@@ -1,18 +1,26 @@
 "use client";
 
 import { AVATAR_IDS, type AvatarId, type PlayerView, type ServerEvent } from "@quiz/protocol";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import { FormEvent, useEffect, useState } from "react";
-import { readStore, storageKey, writeStore } from "@/lib/party";
+import { clearStore, readStore, storageKey, writeStore } from "@/lib/party";
 import { connectRoom } from "@/lib/socket";
 
-export default function JoinRoomPage() {
+function JoinRoomInner() {
   const params = useParams<{ roomCode: string }>();
+  const search = useSearchParams();
   const roomCode = String(params.roomCode || "").toUpperCase();
   const router = useRouter();
   const [nickname, setNickname] = useState("");
   const [avatarId, setAvatarId] = useState<AvatarId>("raposa");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(
+    search.get("msg") === "kicked"
+      ? "Foste expulso. Podes entrar outra vez com um nome."
+      : search.get("msg") === "rejoin"
+        ? "A sessão anterior já não é válida. Entra outra vez."
+        : "",
+  );
   const [status, setStatus] = useState("A ligar…");
 
   useEffect(
@@ -25,7 +33,10 @@ export default function JoinRoomPage() {
           if (event.type === "WELCOME") {
             router.replace("/play/" + roomCode);
           }
-          if (event.type === "ERROR") setError(event.message);
+          if (event.type === "ERROR") {
+            setError(event.message);
+            if (event.code === "UNAUTHORIZED") clearStore(storageKey("session", roomCode));
+          }
         },
         function (s) {
           setStatus(s === "open" ? "Ligado" : "A religar…");
@@ -58,6 +69,10 @@ export default function JoinRoomPage() {
           }
         }
         if (event.type === "ERROR") setError(event.message);
+        if (event.type === "KICKED") {
+          clearStore(storageKey("session", roomCode));
+          setError(event.reason);
+        }
       },
       function () {},
     );
@@ -102,5 +117,13 @@ export default function JoinRoomPage() {
         </button>
       </form>
     </main>
+  );
+}
+
+export default function JoinRoomPage() {
+  return (
+    <Suspense fallback={<main className="page">A carregar…</main>}>
+      <JoinRoomInner />
+    </Suspense>
   );
 }

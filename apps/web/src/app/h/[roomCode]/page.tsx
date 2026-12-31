@@ -152,6 +152,7 @@ function HostInner() {
               serverNow={function () {
                 return sock ? sock.clock.serverNow() : Date.now();
               }}
+              draftKey={view.round ? "quiz:draft:" + roomCode + ":" + view.round.index : undefined}
               onSubmit={function (payload) {
                 if (sock) sock.send({ type: "SUBMIT_ANSWER", payload: payload });
               }}

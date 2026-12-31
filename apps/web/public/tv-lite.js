@@ -9,6 +9,10 @@
   var statusText = "Pronto";
   var reconnectTimer = null;
   var closed = false;
+  var memoryTimer = null;
+  var memoryIndex = -1;
+  var memoryRound = -1;
+  var tickTimer = null;
 
   function $(id) {
     return document.getElementById(id);
@@ -40,7 +44,7 @@
   }
 
   function partyHost() {
-    return query("party") || window.location.hostname + ":8787";
+    return query("party") || window.QUIZ_PARTY_HOST || window.location.hostname + ":8787";
   }
 
   function wsUrl(code) {
@@ -105,6 +109,12 @@
       if (data.type === "STATE") {
         view = data.view;
         if (view && view.hostKey) hostKey = view.hostKey;
+        maybeStartMemory();
+        render();
+      }
+      if (data.type === "PLAYER_LOCKED_IN" && view && view.round) {
+        if (!view.round.lockedIn) view.round.lockedIn = [];
+        if (view.round.lockedIn.indexOf(data.playerId) < 0) view.round.lockedIn.push(data.playerId);
         render();
       }
       if (data.type === "ERROR") {
@@ -163,7 +173,196 @@
     return id;
   }
 
-  function revealText(round) {
+  function esc(text) {
+    return String(text || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  function sideText(side) {
+    var bits = (side.items || []).slice();
+    if (side.grams) bits.push(side.grams + "g");
+    return bits.join(" + ") || "0";
+  }
+
+  function countSvg(shapes, targets) {
+    var html = "<svg viewBox='0 0 100 100' width='520' height='360'>";
+    html += "<rect x='0' y='0' width='100' height='100' fill='#111'></rect>";
+    for (var i = 0; i < shapes.length; i++) {
+      var s = shapes[i];
+      var on = !targets || targets[i];
+      var opacity = targets ? (targets[i] ? "1" : "0.25") : "1";
+      var stroke = targets && targets[i] ? "#ffd54f" : "none";
+      if (s.kind === "circle") {
+        html +=
+          "<circle cx='" +
+          s.x +
+          "' cy='" +
+          s.y +
+          "' r='" +
+          s.size / 2 +
+          "' fill='" +
+          s.fill +
+          "' stroke='" +
+          stroke +
+          "' opacity='" +
+          opacity +
+          "'></circle>";
+      } else if (s.kind === "square") {
+        html +=
+          "<rect x='" +
+          s.x +
+          "' y='" +
+          s.y +
+          "' width='" +
+          s.size +
+          "' height='" +
+          s.size +
+          "' fill='" +
+          s.fill +
+          "' stroke='" +
+          stroke +
+          "' opacity='" +
+          opacity +
+          "'></rect>";
+      } else {
+        html +=
+          "<polygon points='" +
+          s.x +
+          "," +
+          (s.y + s.size) +
+          " " +
+          (s.x + s.size / 2) +
+          "," +
+          s.y +
+          " " +
+          (s.x + s.size) +
+          "," +
+          (s.y + s.size) +
+          "' fill='" +
+          s.fill +
+          "' stroke='" +
+          stroke +
+          "' opacity='" +
+          opacity +
+          "'></polygon>";
+      }
+      void on;
+    }
+    html += "</svg>";
+    return html;
+  }
+
+  function colourGrid(size, cells, oddIndex) {
+    var cell = Math.floor(60 / size);
+    var html = "<svg viewBox='0 0 " + size * cell + " " + size * cell + "' width='360' height='360'>";
+    for (var i = 0; i < cells.length; i++) {
+      var x = (i % size) * cell;
+      var y = Math.floor(i / size) * cell;
+      html +=
+        "<rect x='" +
+        (x + 0.4) +
+        "' y='" +
+        (y + 0.4) +
+        "' width='" +
+        (cell - 0.8) +
+        "' height='" +
+        (cell - 0.8) +
+        "' fill='" +
+        cells[i] +
+        "' stroke='" +
+        (oddIndex === i ? "#ffd54f" : "none") +
+        "'></rect>";
+      html +=
+        "<text x='" +
+        (x + cell / 2) +
+        "' y='" +
+        (y + cell / 2) +
+        "' text-anchor='middle' fill='#fff' font-size='4'>" +
+        (i + 1) +
+        "</text>";
+    }
+    html += "</svg>";
+    return html;
+  }
+
+  function dotsSvg(dots) {
+    var html = "<svg viewBox='0 0 100 100' width='320' height='320'>";
+    for (var i = 0; i < dots.length; i++) {
+      var x = (i % 10) * 10 + 5;
+      var y = Math.floor(i / 10) * 10 + 5;
+      html += "<circle cx='" + x + "' cy='" + y + "' r='3.4' fill='" + (dots[i] ? "#ffd54f" : "#333") + "'></circle>";
+    }
+    html += "</svg>";
+    return html;
+  }
+
+  function maybeStartMemory() {
+    if (!view || !view.round || view.round.type !== "memory_sequence") return;
+    if (view.phase !== "ANSWERING") {
+      memoryIndex = -1;
+      return;
+    }
+    if (memoryRound === view.round.index && memoryTimer) return;
+    memoryRound = view.round.index;
+    memoryIndex = 0;
+    if (memoryTimer) window.clearInterval(memoryTimer);
+    var data = (view.round.tv && view.round.tv.data) || {};
+    var sequence = data.sequence || [];
+    var symbolMs = data.symbolMs || 600;
+    memoryTimer = window.setInterval(function () {
+      memoryIndex += 1;
+      if (memoryIndex >= sequence.length) {
+        window.clearInterval(memoryTimer);
+        memoryTimer = null;
+        memoryIndex = -2;
+      }
+      render();
+    }, symbolMs);
+  }
+
+  function challengeHtml(round, reveal) {
+    var data = (round.tv && round.tv.data) || {};
+    var html = "<p class='prompt'>" + esc(round.tv && round.tv.prompt) + "</p>";
+    if (round.type === "speed_math") html += "<div class='code'>" + esc(data.expression) + "</div>";
+    if (round.type === "count_objects") html += countSvg(data.shapes || [], reveal ? (round.reveal && round.reveal.targets) : null);
+    if (round.type === "balance_scales") {
+      var scales = data.scales || [];
+      for (var i = 0; i < scales.length; i++) {
+        html += "<p class='prompt'>" + esc(sideText(scales[i].left) + " = " + sideText(scales[i].right)) + "</p>";
+      }
+    }
+    if (round.type === "odd_colour") {
+      html += colourGrid(data.size || 3, data.cells || [], reveal && round.reveal ? round.reveal.oddIndex : -1);
+    }
+    if (round.type === "estimate_pct") html += dotsSvg(data.dots || []);
+    if (round.type === "memory_sequence") {
+      var seq = data.sequence || [];
+      var label = "Prepara-te";
+      if (view.phase === "ANSWERING") {
+        if (memoryIndex >= 0) label = seq[memoryIndex] || "";
+        else if (memoryIndex === -2) label = "Agora responde!";
+      }
+      if (reveal && round.reveal) label = (round.reveal.sequence || []).join(" · ");
+      html += "<div class='code'>" + esc(label) + "</div>";
+    }
+    if (round.type === "reaction") {
+      var green = round.goAt && Date.now() >= round.goAt;
+      html += "<div style='width:280px;height:180px;margin:16px auto;background:" + (green ? "#2e7d32" : "#b71c1c") + "'></div>";
+    }
+    if (round.type === "trivia") {
+      html += "<p class='prompt'>" + esc(data.question) + "</p>";
+      var options = data.options || [];
+      for (var o = 0; o < options.length; o++) {
+        var mark = reveal && round.reveal && round.reveal.correctId === options[o].id ? " ✓" : "";
+        html += "<p class='prompt'>" + esc(options[o].id + ". " + options[o].text + mark) + "</p>";
+      }
+    }
+    return html;
+  }
+
+  function revealAnswer(round) {
     var r = round.reveal || {};
     if (round.type === "speed_math") return (r.expression || "") + " = " + r.answer;
     if (round.type === "count_objects") return "Havia " + r.count;
@@ -174,6 +373,14 @@
     if (round.type === "trivia") return "Certa: " + r.correctId;
     if (round.type === "reaction") return "Tempos de reacção";
     return "";
+  }
+
+  function sortedPlayers() {
+    return (view.players || []).slice().sort(function (a, b) {
+      if (b.score !== a.score) return b.score - a.score;
+      if ((b.lastRoundPoints || 0) !== (a.lastRoundPoints || 0)) return (b.lastRoundPoints || 0) - (a.lastRoundPoints || 0);
+      return (a.joinOrder || 0) - (b.joinOrder || 0);
+    });
   }
 
   function render() {
@@ -194,6 +401,8 @@
     if (statusText) html += "<div class='banner'>" + statusText + "</div>";
     if (view.phase === "PAUSED") html += "<div class='banner'>Pausa</div>";
     html += "<div class='muted'>Sala</div><div class='code'>" + view.roomCode + "</div>";
+    html +=
+      "<p><button id='reissue' class='tv-ok'>Novo QR do anfitrião</button></p>";
     if (view.phase === "LOBBY") {
       html += "<h2>À espera do anfitrião</h2>";
       html += "<p class='prompt'>Entra em " + window.location.host + "/j/" + view.roomCode + "</p>";
@@ -217,45 +426,37 @@
         " · " +
         labelType(view.round.type) +
         "</p>";
-      if (view.round.tv && view.phase !== "REVEAL") {
-        html += "<p class='prompt'>" + (view.round.tv.prompt || "") + "</p>";
-        var data = view.round.tv.data || {};
-        if (data.expression) html += "<div class='code'>" + data.expression + "</div>";
-        if (data.question) html += "<p class='prompt'>" + data.question + "</p>";
-      }
+      if (view.phase !== "REVEAL" && view.phase !== "LEADERBOARD") html += challengeHtml(view.round, false);
       if (view.phase === "REVEAL") {
-        html += "<h2>Resposta</h2><p class='code'>" + revealText(view.round) + "</p>";
+        html += "<h2>Resposta</h2><p class='code'>" + esc(revealAnswer(view.round)) + "</p>";
+        html += challengeHtml(view.round, true);
         html += "<ul class='podium'>";
         var deltas = view.round.deltas || [];
         for (var d = 0; d < deltas.length; d++) {
           html +=
             "<li>" +
-            playerName(deltas[d].playerId) +
-            ": +" +
-            deltas[d].points +
-            " · " +
-            (deltas[d].detail || "") +
+            esc(playerName(deltas[d].playerId) + ": +" + deltas[d].points + " · " + (deltas[d].detail || "")) +
             "</li>";
         }
         html += "</ul>";
       }
     }
     if (view.phase === "LEADERBOARD" || view.phase === "PODIUM") {
-      var players = (view.players || []).slice().sort(function (a, b) {
-        return b.score - a.score;
-      });
+      var players = sortedPlayers();
       html += "<ol class='podium'>";
       for (var p = 0; p < players.length; p++) {
-        html += "<li>" + players[p].nickname + " — " + players[p].score + "</li>";
+        html += "<li>" + esc(players[p].nickname + " — " + players[p].score) + "</li>";
       }
       html += "</ol>";
     }
     html += "<div class='tv-players'>";
     var list = view.players || [];
     for (var i = 0; i < list.length; i++) {
+      var locked = view.round && view.round.lockedIn && view.round.lockedIn.indexOf(list[i].id) >= 0;
       html +=
         "<div class='tv-player" +
         (list[i].connected ? "" : " off") +
+        (locked ? " locked" : "") +
         "'><div>" +
         list[i].avatarId +
         "</div><div>" +
@@ -266,9 +467,19 @@
     }
     html += "</div>";
     root.innerHTML = html;
+    if ($("reissue")) {
+      $("reissue").onclick = function () {
+        send({ type: "REQUEST_HOST_REISSUE" });
+      };
+    }
   }
 
   function boot() {
+    if (!tickTimer) {
+      tickTimer = window.setInterval(function () {
+        if (view && view.round && view.round.type === "reaction" && view.phase === "ANSWERING") render();
+      }, 100);
+    }
     var last = query("room") || storeGet("quiz:tv-lite:last") || "";
     if (last && last.length === 4) {
       roomCode = last.toUpperCase();
