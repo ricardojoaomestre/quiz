@@ -24,7 +24,7 @@ function HostInner() {
       const fromUrl = search.get("k");
       if (fromUrl) writeStore(storageKey("host", roomCode), fromUrl);
       const hostKey = fromUrl || readStore(storageKey("host", roomCode));
-      const sessionToken = readStore(storageKey("session", roomCode));
+      const sessionToken = readStore(storageKey("host-session", roomCode)) || readStore(storageKey("session", roomCode));
       if (!hostKey) {
         setError("Falta a chave do anfitrião. Lê o QR da TV.");
         return;
@@ -45,7 +45,10 @@ function HostInner() {
         roomCode,
         function (event: ServerEvent) {
           if (event.type === "WELCOME" && event.sessionToken) {
-            writeStore(storageKey("session", roomCode), event.sessionToken);
+            writeStore(storageKey("host-session", roomCode), event.sessionToken);
+            if (event.roles && event.roles.indexOf("player") >= 0) {
+              writeStore(storageKey("session", roomCode), event.sessionToken);
+            }
           }
           if (event.type === "STATE") setView(event.view as HostView);
           if (event.type === "ERROR") setError(event.message);
