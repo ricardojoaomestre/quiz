@@ -1,0 +1,71 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #111; color: #f5f5f5; font-family: Arial, Helvetica, sans-serif; }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+a { color: #9cdcfe; }
+
+.page { min-height: 100vh; padding: 24px; }
+.stack > * { margin-bottom: 12px; }
+.row { display: flex; flex-wrap: wrap; }
+.row > * { margin-right: 8px; margin-bottom: 8px; }
+
+.btn {
+  display: inline-block;
+  background: #f5f5f5;
+  color: #111;
+  border: 0;
+  padding: 14px 18px;
+  font-size: 20px;
+  min-height: 48px;
+}
+.btn:focus { outline: 4px solid #ffd54f; outline-offset: 2px; }
+.btn-secondary { background: #333; color: #fff; }
+.input {
+  width: 100%;
+  max-width: 420px;
+  padding: 12px;
+  font-size: 20px;
+}
+
+.banner { background: #5d4037; padding: 10px 14px; margin-bottom: 12px; }
+.muted { color: #bbb; }
+.card { background: #1c1c1c; padding: 16px; }
+
+/* TV: 1920x1080, viewed from across a room. Avoid flex-gap, dvh, inset. */
+.tv {
+  min-height: 100vh;
+  padding: 3vh 3vw;
+  background: #0b0b0b;
+  color: #fff;
+}
+.tv h1 { font-size: 6vw; margin: 0 0 2vh; }
+.tv h2 { font-size: 3.2vw; margin: 0 0 2vh; }
+.tv .code { font-size: 10vw; letter-spacing: 0.2em; font-weight: bold; }
+.tv .prompt { font-size: 3.4vw; }
+.tv .timer { font-size: 4vw; }
+.tv-ok {
+  font-size: 3vw;
+  padding: 2vh 4vw;
+  min-width: 28vw;
+}
+.tv-players { display: flex; flex-wrap: wrap; }
+.tv-player {
+  width: 12vw;
+  margin: 0.6vw;
+  padding: 0.8vw;
+  background: #1a1a1a;
+  text-align: center;
+  font-size: 1.4vw;
+}
+.tv-player.locked { outline: 0.3vw solid #ffd54f; }
+.tv-player.off { opacity: 0.45; }
+.tv-qr { background: #fff; padding: 0.6vw; display: inline-block; }
+.tv-qr svg, .tv-qr img { width: 16vw; height: 16vw; display: block; }
+.podium { font-size: 3vw; }
+.reaction-layer { position: fixed; right: 2vw; bottom: 2vh; font-size: 3vw; }
+
+.phone { max-width: 520px; margin: 0 auto; }
+.choice { width: 100%; text-align: left; margin-bottom: 10px; }
+.grid { display: flex; flex-wrap: wrap; }
+.grid button { width: 22%; margin: 1%; min-height: 56px; }
+.pad button { width: 46%; margin: 2%; min-height: 72px; font-size: 18px; }

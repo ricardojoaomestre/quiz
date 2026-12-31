@@ -193,3 +193,41 @@ Rounds 1–4 easy, 5–10 medium, 11–14 hard. Generators take `difficulty: 1|2
 **Decision:** `localStorage` (survives tab discard better than `sessionStorage` for phone lock). Bind token to room code.
 
 **Trade-off:** Token remains on a shared phone until site data is cleared — acceptable without accounts.
+
+---
+
+## D19. TV creates the room with one OK press
+
+**Decision:** `/tv` shows a single D-pad-focusable **Ligar o ecrã** button. After that press the TV creates the room with `hostPlays: false`. The host phone can toggle **Também jogo** in the lobby (`SET_HOST_PLAYS`).
+
+**Context:** Tonight the display may be a smart-TV browser. The TV must not need a hostPlays form. Host controls stay on the phone.
+
+**Trade-off:** One extra host intent vs making the TV UI interactive.
+
+---
+
+## D20. Smart-TV friendly TV bundle
+
+**Decision:** TV pages target Chromium 69+ / Safari 12, use cheap SVG, large 1080p type, no animation libraries, and reconnect with `HELLO` + `tvKey` on every socket open. Keyboard shortcuts stay a laptop fallback.
+
+**Trade-off:** Next.js client runtime may still be newer than some 2016–2018 TV engines; laptop HDMI remains the fallback.
+
+---
+
+## D21. Short game flag for e2e
+
+**Decision:** `QUIZ_SHORT_GAME=1` runs 3 short rounds so Playwright can finish a full game quickly. Default remains 14 rounds.
+
+---
+
+## D22. Extra protocol items
+
+**Decision:** Added error `ROOM_EXISTS` for create-on-collision, and intent `SET_HOST_PLAYS` for the host phone.
+
+---
+
+## D23. Connection throttle is loose
+
+**Decision:** The Worker allows 200 socket upgrades per IP per 10 minutes. A 10-create cap on every connect blocked normal lobby joins and reconnects.
+
+**Trade-off:** Weaker squat protection vs a playable 8–20 phone room.
