@@ -60,6 +60,7 @@ export interface InternalRoom {
   pausedFrom: Phase | null;
   phaseEndsAt: number | null;
   remainingMs: number | null;
+  pausedAt: number | null;
   players: Record<string, InternalPlayer>;
   gameIndex: number;
   round: InternalRound | null;

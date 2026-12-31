@@ -65,6 +65,17 @@ export class Room {
   restore(snapshot: InternalRoom) {
     this.room = snapshot;
     this.room.hostKeyPlainOnce = undefined;
+    if (this.room.pausedAt === undefined) this.room.pausedAt = null;
+    for (const player of Object.values(this.room.players)) {
+      player.connected = false;
+    }
+  }
+
+  restoreAlarmAt(): number | null {
+    if (!this.room) return null;
+    if (this.room.phase === "PAUSED") return this.now() + 60_000;
+    if (this.room.phaseEndsAt) return this.room.phaseEndsAt;
+    return null;
   }
 
   snapshot(): InternalRoom | null {
@@ -94,7 +105,18 @@ export class Room {
     return result;
   }
 
+  private chain: Promise<unknown> = Promise.resolve();
+
   async handle(connId: string, raw: unknown): Promise<HandleResult> {
+    const run = this.chain.then(() => this.handleNow(connId, raw));
+    this.chain = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
+  private async handleNow(connId: string, raw: unknown): Promise<HandleResult> {
     const now = this.now();
     if (!this.limits.allow(`i:${connId}`, INTENT_RATE_LIMIT, 1000, now)) {
       return this.error(connId, "RATE_LIMITED");
@@ -171,6 +193,7 @@ export class Room {
       pausedFrom: null,
       phaseEndsAt: null,
       remainingMs: null,
+      pausedAt: null,
       players: {},
       gameIndex: 0,
       round: null,
@@ -223,11 +246,9 @@ export class Room {
       if (!intent.hostKey || !timingSafeEqual(await sha256Hex(intent.hostKey), this.room.hostKeyHash)) {
         return this.error(connId, "UNAUTHORIZED");
       }
-      if (this.room.hostClaimed) {
-        const existingHost = [...this.sessions.values()].find((s) => s.roles.includes("host") && s.id !== connId);
-        if (existingHost && !intent.sessionToken) {
-          // allow reclaim with session token; otherwise newest host wins
-        }
+      const liveHost = [...this.sessions.values()].find((s) => s.roles.includes("host") && s.id !== connId);
+      if (this.room.hostClaimed && liveHost) {
+        return this.error(connId, "HOST_ALREADY_CLAIMED");
       }
       this.room.hostClaimed = true;
       this.room.hostKeyPlainOnce = undefined;
@@ -282,6 +303,10 @@ export class Room {
       sessionToken = randomToken();
       player = this.addPlayer(sessionToken, false);
       player.sessionTokenHash = await sha256Hex(sessionToken);
+      if (Object.keys(this.room.players).length > MAX_PLAYERS) {
+        delete this.room.players[player.id];
+        return this.error(connId, "ROOM_FULL");
+      }
     }
     this.kickDuplicatePlayer(player.id, connId);
     player.connected = true;
@@ -419,16 +444,24 @@ export class Room {
     this.room.remainingMs = this.room.phaseEndsAt ? Math.max(0, this.room.phaseEndsAt - now) : 0;
     this.room.phase = "PAUSED";
     this.room.phaseEndsAt = null;
-    return { events: this.stateEvents(), alarmAt: null, snapshot: true };
+    this.room.pausedAt = now;
+    return { events: this.stateEvents(), alarmAt: now + 60_000, snapshot: true };
   }
 
   private resume(): HandleResult {
     if (!this.room || this.room.phase !== "PAUSED" || !this.room.pausedFrom) return this.errorAll("BAD_PHASE");
     const now = this.now();
+    const pausedFor = this.room.pausedAt ? Math.max(0, now - this.room.pausedAt) : 0;
     this.room.phase = this.room.pausedFrom;
     this.room.pausedFrom = null;
     this.room.phaseEndsAt = now + (this.room.remainingMs ?? 0);
     this.room.remainingMs = null;
+    this.room.pausedAt = null;
+    if (this.room.round) {
+      if (this.room.round.goAt) this.room.round.goAt += pausedFor;
+      if (this.room.round.playbackEndsAt) this.room.round.playbackEndsAt += pausedFor;
+      if (this.room.round.endsAt) this.room.round.endsAt += pausedFor;
+    }
     return this.syncAlarm();
   }
 
@@ -509,6 +542,10 @@ export class Room {
     if (this.room.round.type === "reaction") {
       const answer = validated as { reactionMs: number; falseStart: boolean };
       const goAt = this.room.round.goAt ?? now;
+      if (!answer.falseStart && answer.reactionMs < 100) {
+        answer.falseStart = true;
+        answer.reactionMs = 0;
+      }
       if (!answer.falseStart && !reactionReceiveOk(now, goAt)) {
         return this.error(connId, "INVALID_ANSWER");
       }
@@ -519,10 +556,8 @@ export class Room {
     const pending = Object.values(this.room.players).filter((p) => p.profileSet && p.connected && !this.room!.round!.submissions[p.id]);
     if (pending.length === 0) {
       this.enterReveal();
-      events.push(...this.stateEvents());
-      return { events, alarmAt: this.room.phaseEndsAt, snapshot: true };
     }
-    events.push(...this.stateEventsTo(connId));
+    events.push(...this.stateEvents());
     return { events, alarmAt: this.room.phaseEndsAt, snapshot: true };
   }
 
@@ -562,7 +597,7 @@ export class Room {
     if (!this.room) return;
     const type = this.room.playlist[index]!;
     const difficulty = difficultyForRound(index, this.room.playlist.length);
-    const seed = `${this.room.roomCode}-${this.room.gameIndex}-${index}-${type}`;
+    const seed = randomToken() + randomToken();
     const rng = createRng(seed);
     let generated;
     if (type === "trivia") {
