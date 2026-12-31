@@ -56,13 +56,9 @@ export ALLOWED_ORIGINS="https://quiz.vercel.app,https://quiz-*-team-slug.vercel.
 pnpm --filter @quiz/party deploy:preview
 ```
 
-`deploy:preview` runs `wrangler deploy --env preview` and reads `CLOUDFLARE_API_TOKEN`.
+`deploy:preview` reads `ALLOWED_ORIGINS` from the environment and passes `--var ALLOWED_ORIGINS:<list> --var ALLOW_LAN_ORIGINS:0`. Exporting `ALLOWED_ORIGINS` alone does **not** override Wrangler `vars`. `CLOUDFLARE_API_TOKEN` is read by Wrangler.
 
-If Wrangler does not pick up a shell `ALLOWED_ORIGINS` override, set it in the Cloudflare dashboard for `quiz-party-preview` or pass:
-
-```bash
-pnpm --filter @quiz/party exec wrangler deploy --env preview --var ALLOWED_ORIGINS:"https://quiz.vercel.app,https://quiz-*-team-slug.vercel.app"
-```
+CI does not need a `COREPACK_HOME` workaround; GitHub Actions uses `pnpm/action-setup` and the committed lockfile.
 
 Preview Worker URL looks like `https://quiz-party-preview.<subdomain>.workers.dev`.
 

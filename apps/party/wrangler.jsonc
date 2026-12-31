@@ -15,6 +15,10 @@
   "env": {
     "preview": {
       "name": "quiz-party-preview",
+      "durable_objects": {
+        "bindings": [{ "name": "Main", "class_name": "QuizRoom" }]
+      },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["QuizRoom"] }],
       "vars": {
         "ALLOWED_ORIGINS": "https://quiz.vercel.app,https://quiz-*-team-slug.vercel.app",
         "ALLOW_LAN_ORIGINS": "0",
@@ -23,6 +27,10 @@
     },
     "production": {
       "name": "quiz-party",
+      "durable_objects": {
+        "bindings": [{ "name": "Main", "class_name": "QuizRoom" }]
+      },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["QuizRoom"] }],
       "vars": {
         "ALLOWED_ORIGINS": "https://example.com",
         "ALLOW_LAN_ORIGINS": "0",

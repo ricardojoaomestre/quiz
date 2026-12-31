@@ -32,7 +32,7 @@ export default defineConfig([
     },
   },
   {
-    files: ["scripts/**/*.mjs"],
+    files: ["scripts/**/*.mjs", "apps/party/scripts/**/*.mjs"],
     languageOptions: {
       globals: {
         process: "readonly",
