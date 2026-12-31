@@ -124,7 +124,7 @@ export default function TvRoomPage() {
   }
 
   return (
-    <main className="tv" data-testid="tv-room">
+    <main className={view && view.round && view.phase !== "LOBBY" && view.phase !== "PODIUM" ? "tv tv-round" : "tv"} data-testid="tv-room">
       {status !== "open" ? <div className="banner">A religar…</div> : null}
       {view && view.phase === "PAUSED" ? <div className="banner">Pausa</div> : null}
       <div className="row">
@@ -172,6 +172,7 @@ export default function TvRoomPage() {
             <TvChallenge
               payload={view.round.tv}
               goAt={view.round.goAt}
+              visibleUntil={view.round.visibleUntil}
               serverNow={sock ? sock.clock.serverNow() : now}
               phase={view.phase}
               roundIndex={view.round.index}
@@ -213,7 +214,7 @@ export default function TvRoomPage() {
 
 function labelType(type: string): string {
   const map: Record<string, string> = {
-    count_objects: "Conta as figuras",
+    count_objects: "Estima a quantidade",
     balance_scales: "Balanças",
     speed_math: "Contas rápidas",
     reaction: "Reflexos",

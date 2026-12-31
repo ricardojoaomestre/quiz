@@ -159,7 +159,7 @@
 
   function labelType(type) {
     var map = {
-      count_objects: "Conta as figuras",
+      count_objects: "Estima a quantidade",
       balance_scales: "Balanças",
       speed_math: "Contas rápidas",
       reaction: "Reflexos",
@@ -186,77 +186,53 @@
       .replace(/>/g, "&gt;");
   }
 
-  function sideText(side) {
-    var bits = (side.items || []).slice();
-    if (side.grams) bits.push(side.grams + "g");
-    return bits.join(" + ") || "0";
-  }
-
-  function countSvg(shapes, targets) {
-    var html = "<svg viewBox='0 0 100 100' width='520' height='360'>";
+  function countSvg(items) {
+    var html = "<svg viewBox='0 0 100 100' width='720' height='420'>";
     html += "<rect x='0' y='0' width='100' height='100' fill='#111'></rect>";
-    for (var i = 0; i < shapes.length; i++) {
-      var s = shapes[i];
-      var on = !targets || targets[i];
-      var opacity = targets ? (targets[i] ? "1" : "0.25") : "1";
-      var stroke = targets && targets[i] ? "#ffd54f" : "none";
-      if (s.kind === "circle") {
-        html +=
-          "<circle cx='" +
-          s.x +
-          "' cy='" +
-          s.y +
-          "' r='" +
-          s.size / 2 +
-          "' fill='" +
-          s.fill +
-          "' stroke='" +
-          stroke +
-          "' opacity='" +
-          opacity +
-          "'></circle>";
-      } else if (s.kind === "square") {
-        html +=
-          "<rect x='" +
-          s.x +
-          "' y='" +
-          s.y +
-          "' width='" +
-          s.size +
-          "' height='" +
-          s.size +
-          "' fill='" +
-          s.fill +
-          "' stroke='" +
-          stroke +
-          "' opacity='" +
-          opacity +
-          "'></rect>";
-      } else {
-        html +=
-          "<polygon points='" +
-          s.x +
-          "," +
-          (s.y + s.size) +
-          " " +
-          (s.x + s.size / 2) +
-          "," +
-          s.y +
-          " " +
-          (s.x + s.size) +
-          "," +
-          (s.y + s.size) +
-          "' fill='" +
-          s.fill +
-          "' stroke='" +
-          stroke +
-          "' opacity='" +
-          opacity +
-          "'></polygon>";
-      }
-      void on;
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      html +=
+        "<text x='" +
+        item.x +
+        "' y='" +
+        item.y +
+        "' font-size='" +
+        item.size +
+        "' text-anchor='middle'>" +
+        esc(item.emoji) +
+        "</text>";
     }
     html += "</svg>";
+    return html;
+  }
+
+  function scaleSvg(row, highlight) {
+    var stroke = highlight ? "#ffd54f" : "#ddd";
+    var html = "<svg viewBox='0 0 120 46' width='760' height='292'>";
+    html += "<line x1='16' y1='14' x2='104' y2='14' stroke='" + stroke + "' stroke-width='1.8'></line>";
+    html += "<polygon points='60,14 52,30 68,30' fill='" + (highlight ? "#ffd54f" : "#bbb") + "'></polygon>";
+    html += "<rect x='4' y='16' width='44' height='22' rx='2' fill='#1c1c1c' stroke='#888'></rect>";
+    html += "<rect x='72' y='16' width='44' height='22' rx='2' fill='#1c1c1c' stroke='#888'></rect>";
+    html += panText(row.left || [], 26);
+    html += panText(row.right || [], 94);
+    html += "</svg>";
+    return html;
+  }
+
+  function panText(items, x) {
+    var size = items.length > 4 ? 6.2 : 7.4;
+    var start = x - ((items.length - 1) * size) / 2;
+    var html = "";
+    for (var i = 0; i < items.length; i++) {
+      html +=
+        "<text x='" +
+        (start + i * size) +
+        "' y='31' text-anchor='middle' font-size='" +
+        size +
+        "'>" +
+        esc(items[i]) +
+        "</text>";
+    }
     return html;
   }
 
@@ -341,12 +317,15 @@
     var data = (round.tv && round.tv.data) || {};
     var html = "<p class='prompt'>" + esc(round.tv && round.tv.prompt) + "</p>";
     if (round.type === "speed_math") html += "<div class='code'>" + esc(data.expression) + "</div>";
-    if (round.type === "count_objects") html += countSvg(data.shapes || [], reveal ? (round.reveal && round.reveal.targets) : null);
+    if (round.type === "count_objects") {
+      var hidden = !reveal && view.phase === "ANSWERING" && round.visibleUntil && Date.now() + clockOffset >= round.visibleUntil;
+      if (hidden) html += "<p class='prompt'>A imagem desapareceu. Escreve a tua estimativa.</p>";
+      else html += countSvg((reveal && round.reveal && round.reveal.items) || data.items || []);
+    }
     if (round.type === "balance_scales") {
-      var scales = data.scales || [];
-      for (var i = 0; i < scales.length; i++) {
-        html += "<p class='prompt'>" + esc(sideText(scales[i].left) + " = " + sideText(scales[i].right)) + "</p>";
-      }
+      var scales = (reveal && round.reveal && round.reveal.scales) || data.scales || [];
+      for (var i = 0; i < scales.length; i++) html += scaleSvg(scales[i], false);
+      if (reveal && round.reveal && round.reveal.solution) html += scaleSvg(round.reveal.solution, true);
     }
     if (round.type === "odd_colour") {
       html += colourGrid(data.size || 3, data.cells || [], reveal && round.reveal ? round.reveal.oddIndex : -1);
@@ -380,8 +359,8 @@
   function revealAnswer(round) {
     var r = round.reveal || {};
     if (round.type === "speed_math") return (r.expression || "") + " = " + r.answer;
-    if (round.type === "count_objects") return "Havia " + r.count;
-    if (round.type === "balance_scales") return r.ask + " pesa " + r.answer;
+    if (round.type === "count_objects") return "Havia " + r.count + " " + (r.emoji || "");
+    if (round.type === "balance_scales") return (r.askCount || "") + " " + (r.askEmoji || "") + " = " + r.answer + " " + (r.unitEmoji || "");
     if (round.type === "odd_colour") return "Quadrado " + (Number(r.oddIndex) + 1);
     if (round.type === "estimate_pct") return r.percent + "%";
     if (round.type === "memory_sequence") return (r.sequence || []).join(" · ");
@@ -492,7 +471,14 @@
   function boot() {
     if (!tickTimer) {
       tickTimer = window.setInterval(function () {
-        if (view && view.round && view.round.type === "reaction" && view.phase === "ANSWERING") render();
+        if (
+          view &&
+          view.round &&
+          view.phase === "ANSWERING" &&
+          (view.round.type === "reaction" || view.round.type === "count_objects")
+        ) {
+          render();
+        }
       }, 100);
     }
     var last = query("room") || storeGet("quiz:tv-lite:last") || "";
