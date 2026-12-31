@@ -7,6 +7,7 @@ import { Qr } from "@/components/Qr";
 import { TvChallenge } from "@/components/TvChallenge";
 import { TvReveal } from "@/components/TvReveal";
 import { emitQuiz, readStore, storageKey } from "@/lib/party";
+import { sortPodium } from "@/lib/podium";
 import { connectRoom, type SocketHandle } from "@/lib/socket";
 
 export default function TvRoomPage() {
@@ -42,7 +43,17 @@ export default function TvRoomPage() {
             if (next.phase === "PODIUM") emitQuiz("podium", next.players);
             if (next.phase === "PAUSED") emitQuiz("pause", next);
           }
-          if (event.type === "PLAYER_LOCKED_IN") emitQuiz("lockin", event.playerId);
+          if (event.type === "PLAYER_LOCKED_IN") {
+            emitQuiz("lockin", event.playerId);
+            setView(function (prev) {
+              if (!prev || !prev.round) return prev;
+              if (prev.round.lockedIn.indexOf(event.playerId) >= 0) return prev;
+              return {
+                ...prev,
+                round: { ...prev.round, lockedIn: prev.round.lockedIn.concat([event.playerId]) },
+              };
+            });
+          }
           if (event.type === "REACTION_BURST") {
             emitQuiz("reaction", event);
             setReactions(function (prev) {
@@ -133,17 +144,22 @@ export default function TvRoomPage() {
           <div>
             <h2>À espera do anfitrião</h2>
             <p className="prompt">Entra em {joinUrl.replace(/^https?:\/\//, "")}</p>
-            <button
-              className="btn btn-secondary"
-              data-testid="tv-reissue"
-              onClick={function () {
-                if (sock) sock.send({ type: "REQUEST_HOST_REISSUE" });
-              }}
-            >
-              Novo QR do anfitrião
-            </button>
           </div>
         </div>
+      ) : null}
+      <p>
+        <button
+          className="btn btn-secondary"
+          data-testid="tv-reissue"
+          onClick={function () {
+            if (sock) sock.send({ type: "REQUEST_HOST_REISSUE" });
+          }}
+        >
+          Novo QR do anfitrião
+        </button>
+      </p>
+      {view && view.hostQrVisible && hostUrl && view.phase !== "LOBBY" ? (
+        <Qr value={hostUrl} label="Anfitrião (uma vez)" />
       ) : null}
 
       {view && view.round && view.phase !== "LOBBY" && view.phase !== "PODIUM" ? (
@@ -153,7 +169,13 @@ export default function TvRoomPage() {
           </p>
           {view.phase === "ROUND_INTRO" ? <h2>{labelType(view.round.type)}</h2> : null}
           {view.round.tv && (view.phase === "ANSWERING" || view.phase === "ROUND_INTRO") ? (
-            <TvChallenge payload={view.round.tv} goAt={view.round.goAt} serverNow={sock ? sock.clock.serverNow() : now} />
+            <TvChallenge
+              payload={view.round.tv}
+              goAt={view.round.goAt}
+              serverNow={sock ? sock.clock.serverNow() : now}
+              phase={view.phase}
+              roundIndex={view.round.index}
+            />
           ) : null}
           {view.phase === "REVEAL" ? <TvReveal round={view.round} players={view.players} /> : null}
         </div>
@@ -161,11 +183,7 @@ export default function TvRoomPage() {
 
       {view && (view.phase === "LEADERBOARD" || view.phase === "PODIUM") ? (
         <ol className="podium">
-          {view.players
-            .slice()
-            .sort(function (a, b) {
-              return b.score - a.score;
-            })
+          {sortPodium(view.players)
             .map(function (p) {
               return (
                 <li key={p.id}>

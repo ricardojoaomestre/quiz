@@ -95,16 +95,20 @@ function ColourReveal({ size, cells, oddIndex }: { size: number; cells: string[]
         const x = (i % size) * cell;
         const y = Math.floor(i / size) * cell;
         return (
-          <rect
-            key={i}
-            x={x + 0.4}
-            y={y + 0.4}
-            width={cell - 0.8}
-            height={cell - 0.8}
-            fill={fill}
-            stroke={i === oddIndex ? "#ffd54f" : "none"}
-            strokeWidth={i === oddIndex ? 1.4 : 0}
-          />
+          <g key={i}>
+            <rect
+              x={x + 0.4}
+              y={y + 0.4}
+              width={cell - 0.8}
+              height={cell - 0.8}
+              fill={fill}
+              stroke={i === oddIndex ? "#ffd54f" : "none"}
+              strokeWidth={i === oddIndex ? 1.4 : 0}
+            />
+            <text x={x + cell / 2} y={y + cell / 2 + 1.2} textAnchor="middle" fontSize={Math.max(3, cell / 4)} fill="#fff">
+              {i + 1}
+            </text>
+          </g>
         );
       })}
     </svg>

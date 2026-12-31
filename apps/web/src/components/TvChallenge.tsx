@@ -7,10 +7,14 @@ export function TvChallenge({
   payload,
   goAt,
   serverNow,
+  phase,
+  roundIndex,
 }: {
   payload: TvChallengePayload;
   goAt?: number;
   serverNow: number;
+  phase?: string;
+  roundIndex?: number;
 }) {
   const data = payload.data as Record<string, unknown>;
   return (
@@ -22,7 +26,12 @@ export function TvChallenge({
       {payload.type === "odd_colour" ? <ColourGrid size={Number(data.size || 3)} cells={(data.cells as string[]) || []} /> : null}
       {payload.type === "estimate_pct" ? <Dots dots={(data.dots as boolean[]) || []} /> : null}
       {payload.type === "memory_sequence" ? (
-        <MemoryPlay sequence={(data.sequence as string[]) || []} symbolMs={Number(data.symbolMs || 600)} />
+        <MemoryPlay
+          sequence={(data.sequence as string[]) || []}
+          symbolMs={Number(data.symbolMs || 600)}
+          playing={phase === "ANSWERING"}
+          roundIndex={roundIndex || 0}
+        />
       ) : null}
       {payload.type === "reaction" ? <ReactionTv goAt={goAt} serverNow={serverNow} /> : null}
       {payload.type === "trivia" ? (
@@ -97,7 +106,14 @@ function ColourGrid({ size, cells }: { size: number; cells: string[] }) {
       {cells.map(function (fill, i) {
         const x = (i % size) * cell;
         const y = Math.floor(i / size) * cell;
-        return <rect key={i} x={x + 0.4} y={y + 0.4} width={cell - 0.8} height={cell - 0.8} fill={fill} />;
+        return (
+          <g key={i}>
+            <rect x={x + 0.4} y={y + 0.4} width={cell - 0.8} height={cell - 0.8} fill={fill} />
+            <text x={x + cell / 2} y={y + cell / 2 + 1.2} textAnchor="middle" fontSize={Math.max(3, cell / 4)} fill="#fff">
+              {i + 1}
+            </text>
+          </g>
+        );
       })}
     </svg>
   );
@@ -115,10 +131,24 @@ function Dots({ dots }: { dots: boolean[] }) {
   );
 }
 
-function MemoryPlay({ sequence, symbolMs }: { sequence: string[]; symbolMs: number }) {
+function MemoryPlay({
+  sequence,
+  symbolMs,
+  playing,
+  roundIndex,
+}: {
+  sequence: string[];
+  symbolMs: number;
+  playing: boolean;
+  roundIndex: number;
+}) {
   const [idx, setIdx] = useState(-1);
   useEffect(
     function () {
+      if (!playing) {
+        setIdx(-1);
+        return;
+      }
       setIdx(0);
       let i = 0;
       const timer = window.setInterval(function () {
@@ -134,9 +164,9 @@ function MemoryPlay({ sequence, symbolMs }: { sequence: string[]; symbolMs: numb
         window.clearInterval(timer);
       };
     },
-    [sequence, symbolMs],
+    [playing, roundIndex, symbolMs, sequence.length],
   );
-  const current = idx >= 0 ? sequence[idx] : idx === -2 ? "Agora responde!" : "Prepara-te";
+  const current = !playing ? "Prepara-te" : idx >= 0 ? sequence[idx] : idx === -2 ? "Agora responde!" : "Prepara-te";
   return <div className="code">{current}</div>;
 }
 

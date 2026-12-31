@@ -6,7 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PhoneInput } from "@/components/PhoneInput";
 import { phoneResultLine } from "@/lib/results";
-import { emitQuiz, readStore, storageKey } from "@/lib/party";
+import { clearStore, emitQuiz, readStore, storageKey } from "@/lib/party";
 import { connectRoom, type SocketHandle } from "@/lib/socket";
 
 export default function PlayPage() {
@@ -37,10 +37,16 @@ export default function PlayPage() {
             setView(next);
             emitQuiz("phase", next.phase);
           }
-          if (event.type === "ERROR") setError(event.message);
+          if (event.type === "ERROR") {
+            setError(event.message);
+            if (event.code === "UNAUTHORIZED") {
+              clearStore(storageKey("session", roomCode));
+              router.replace("/j/" + roomCode + "?msg=rejoin");
+            }
+          }
           if (event.type === "KICKED") {
-            setError(event.reason);
-            router.replace("/j/" + roomCode);
+            clearStore(storageKey("session", roomCode));
+            router.replace("/j/" + roomCode + "?msg=kicked");
           }
         },
         function (s) {
@@ -76,6 +82,7 @@ export default function PlayPage() {
               serverNow={function () {
                 return sock ? sock.clock.serverNow() : Date.now();
               }}
+              draftKey={"quiz:draft:" + roomCode + ":" + view.round.index}
               onSubmit={function (payload) {
                 if (sock) sock.send({ type: "SUBMIT_ANSWER", payload: payload });
               }}

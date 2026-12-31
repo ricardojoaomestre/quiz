@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { PhoneInputSpec } from "@quiz/protocol";
+import { readStore, writeStore } from "@/lib/party";
 
 export function PhoneInput({
   spec,
@@ -9,6 +10,7 @@ export function PhoneInput({
   playbackEndsAt,
   goAt,
   serverNow,
+  draftKey,
   onSubmit,
 }: {
   spec: PhoneInputSpec;
@@ -16,11 +18,12 @@ export function PhoneInput({
   playbackEndsAt?: number;
   goAt?: number;
   serverNow: () => number;
+  draftKey?: string;
   onSubmit: (payload: unknown) => void;
 }) {
   const data = spec.data as Record<string, unknown>;
   if (spec.kind === "numeric") {
-    return <Numeric disabled={disabled} onSubmit={onSubmit} />;
+    return <Numeric disabled={disabled} draftKey={draftKey} onSubmit={onSubmit} />;
   }
   if (spec.kind === "choice") {
     const options = (data.options as { id: string; text: string }[]) || [];
@@ -54,6 +57,7 @@ export function PhoneInput({
               key={i}
               className="btn"
               disabled={disabled}
+              data-testid={"grid-" + (i + 1)}
               onClick={function () {
                 onSubmit(i);
               }}
@@ -66,10 +70,20 @@ export function PhoneInput({
     );
   }
   if (spec.kind === "slider") {
-    return <Slider disabled={disabled} onSubmit={onSubmit} />;
+    return <Slider disabled={disabled} draftKey={draftKey} onSubmit={onSubmit} />;
   }
   if (spec.kind === "sequence") {
-    return <SequencePad alphabet={(data.alphabet as string[]) || []} length={Number(data.length || 3)} disabled={disabled} playbackEndsAt={playbackEndsAt} serverNow={serverNow} onSubmit={onSubmit} />;
+    return (
+      <SequencePad
+        alphabet={(data.alphabet as string[]) || []}
+        length={Number(data.length || 3)}
+        disabled={disabled}
+        playbackEndsAt={playbackEndsAt}
+        serverNow={serverNow}
+        draftKey={draftKey}
+        onSubmit={onSubmit}
+      />
+    );
   }
   if (spec.kind === "reaction") {
     return <ReactionPad disabled={disabled} goAt={goAt} serverNow={serverNow} onSubmit={onSubmit} />;
@@ -77,11 +91,39 @@ export function PhoneInput({
   return <p>Desafio desconhecido.</p>;
 }
 
-function Numeric({ disabled, onSubmit }: { disabled: boolean; onSubmit: (payload: unknown) => void }) {
-  const [value, setValue] = useState("0");
+function useDraft(draftKey: string | undefined, fallback: string): [string, (value: string) => void] {
+  const [value, setValue] = useState(function () {
+    if (!draftKey) return fallback;
+    return readStore(draftKey) || fallback;
+  });
+  return [
+    value,
+    function (next: string) {
+      setValue(next);
+      if (draftKey) writeStore(draftKey, next);
+    },
+  ];
+}
+
+function Numeric({
+  disabled,
+  draftKey,
+  onSubmit,
+}: {
+  disabled: boolean;
+  draftKey?: string;
+  onSubmit: (payload: unknown) => void;
+}) {
+  const [value, setValue] = useDraft(draftKey, "0");
   return (
     <div className="stack">
-      <input className="input" data-testid="numeric-input" value={value} onChange={(e) => setValue(e.target.value)} inputMode="numeric" />
+      <input
+        className="input"
+        data-testid="numeric-input"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        inputMode="numeric"
+      />
       <button
         className="btn"
         data-testid="submit-answer"
@@ -96,13 +138,29 @@ function Numeric({ disabled, onSubmit }: { disabled: boolean; onSubmit: (payload
   );
 }
 
-function Slider({ disabled, onSubmit }: { disabled: boolean; onSubmit: (payload: unknown) => void }) {
-  const [value, setValue] = useState(50);
+function Slider({
+  disabled,
+  draftKey,
+  onSubmit,
+}: {
+  disabled: boolean;
+  draftKey?: string;
+  onSubmit: (payload: unknown) => void;
+}) {
+  const [raw, setRaw] = useDraft(draftKey, "50");
+  const value = Number(raw);
   return (
     <div className="stack">
-      <input type="range" min={0} max={100} value={value} onChange={(e) => setValue(Number(e.target.value))} />
+      <input
+        type="range"
+        min={0}
+        max={100}
+        data-testid="slider-input"
+        value={value}
+        onChange={(e) => setRaw(e.target.value)}
+      />
       <div>{value}%</div>
-      <button className="btn" disabled={disabled} onClick={() => onSubmit(value)}>
+      <button className="btn" data-testid="submit-answer" disabled={disabled} onClick={() => onSubmit(value)}>
         Enviar
       </button>
     </div>
@@ -115,6 +173,7 @@ function SequencePad({
   disabled,
   playbackEndsAt,
   serverNow,
+  draftKey,
   onSubmit,
 }: {
   alphabet: string[];
@@ -122,10 +181,30 @@ function SequencePad({
   disabled: boolean;
   playbackEndsAt?: number;
   serverNow: () => number;
+  draftKey?: string;
   onSubmit: (payload: unknown) => void;
 }) {
-  const [seq, setSeq] = useState<string[]>([]);
-  const locked = Boolean(playbackEndsAt && serverNow() < playbackEndsAt);
+  const [seq, setSeq] = useState<string[]>(function () {
+    if (!draftKey) return [];
+    try {
+      const raw = readStore(draftKey);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [now, setNow] = useState(function () {
+    return serverNow();
+  });
+  useEffect(function () {
+    const timer = window.setInterval(function () {
+      setNow(serverNow());
+    }, 80);
+    return function () {
+      window.clearInterval(timer);
+    };
+  }, [serverNow]);
+  const locked = Boolean(playbackEndsAt && now < playbackEndsAt);
   return (
     <div>
       <p>{locked ? "Olha para a TV…" : "Repete a sequência"}</p>
@@ -135,10 +214,13 @@ function SequencePad({
             <button
               key={sym}
               className="btn"
+              data-testid={"seq-" + sym}
               disabled={disabled || locked}
               onClick={function () {
                 setSeq(function (prev) {
-                  return prev.concat([sym]).slice(0, length);
+                  const next = prev.concat([sym]).slice(0, length);
+                  if (draftKey) writeStore(draftKey, JSON.stringify(next));
+                  return next;
                 });
               }}
             >
@@ -148,7 +230,12 @@ function SequencePad({
         })}
       </div>
       <p>{seq.join(" · ")}</p>
-      <button className="btn" disabled={disabled || locked || seq.length === 0} onClick={() => onSubmit(seq)}>
+      <button
+        className="btn"
+        data-testid="submit-answer"
+        disabled={disabled || locked || seq.length === 0}
+        onClick={() => onSubmit(seq)}
+      >
         Enviar
       </button>
     </div>
@@ -167,7 +254,18 @@ function ReactionPad({
   onSubmit: (payload: unknown) => void;
 }) {
   const [greenAt, setGreenAt] = useState<number | null>(null);
-  const green = Boolean(goAt && serverNow() >= goAt);
+  const [now, setNow] = useState(function () {
+    return serverNow();
+  });
+  useEffect(function () {
+    const timer = window.setInterval(function () {
+      setNow(serverNow());
+    }, 50);
+    return function () {
+      window.clearInterval(timer);
+    };
+  }, [serverNow]);
+  const green = Boolean(goAt && now >= goAt);
   useEffect(
     function () {
       if (green && greenAt === null) setGreenAt(Date.now());
@@ -186,7 +284,7 @@ function ReactionPad({
           return;
         }
         const reactionMs = greenAt ? Date.now() - greenAt : 0;
-        onSubmit({ reactionMs: reactionMs, falseStart: false });
+        onSubmit({ reactionMs: reactionMs, falseStart: reactionMs < 100 });
       }}
     >
       {green ? "TOCA!" : "Espera pelo verde"}
