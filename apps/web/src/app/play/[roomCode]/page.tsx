@@ -13,6 +13,7 @@ import { RoundHeader } from "@/components/RoundHeader";
 import { StageBackground } from "@/components/StageBackground";
 import { phoneResultLine } from "@/lib/results";
 import { setMuted } from "@/lib/sound";
+import { draftStorageKey } from "@/lib/drafts";
 import { clearStore, emitQuiz, readStore, storageKey } from "@/lib/party";
 import { connectRoom, type SocketHandle } from "@/lib/socket";
 
@@ -152,6 +153,7 @@ export default function PlayPage() {
           ) : null}
           {shownPhase === "ANSWERING" && view.round && view.round.phone && !view.submitted ? (
             <PhoneInput
+              key={draftStorageKey(roomCode, view.gameIndex, view.round.index, view.round.type)}
               spec={view.round.phone}
               disabled={false}
               playbackEndsAt={view.round.playbackEndsAt}
@@ -159,7 +161,9 @@ export default function PlayPage() {
               serverNow={function () {
                 return sock ? sock.clock.serverNow() : Date.now();
               }}
-              draftKey={"quiz:draft:" + roomCode + ":" + view.round.index}
+              draftKey={draftStorageKey(roomCode, view.gameIndex, view.round.index, view.round.type)}
+              roomCode={roomCode}
+              roundIndex={view.round.index}
               onSubmit={function (payload) {
                 if (sock) sock.send({ type: "SUBMIT_ANSWER", payload: payload });
               }}
