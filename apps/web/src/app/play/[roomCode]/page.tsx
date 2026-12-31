@@ -74,20 +74,27 @@ export default function PlayPage() {
   );
 
   return (
-    <main className="page phone stack" data-testid="play-page">
+    <main className="page phone" data-testid="play-page">
       <StageBackground />
       {status ? <div className="banner">{status}</div> : null}
       {error ? <div className="banner">{error}</div> : null}
       {view ? (
         <div>
-          <div className="qr-card">
-            <Mascot avatarId={view.you.avatarId} size={84} title={view.you.nickname} />
-            <h1>
-              {view.you.nickname} · <span className="num">{view.you.score}</span>
-            </h1>
+          <div className="phone-id">
+            <Mascot avatarId={view.you.avatarId} size={64} title={view.you.nickname} />
+            <div>
+              <h1>{view.you.nickname}</h1>
+              <div className="score num">{view.you.score} pts</div>
+            </div>
           </div>
-          <p className="muted">{phaseLabel(view.phase)}</p>
           {view.phase === "PAUSED" ? <div className="banner">Pausa</div> : null}
+          <p className="phone-kicker">{phaseLabel(shownPhase)}</p>
+          {shownPhase === "LOBBY" ? (
+            <div className="qr-card phone-wait">
+              <p className="phone-prompt">Olha para a TV</p>
+              <p>O anfitrião ainda não começou.</p>
+            </div>
+          ) : null}
           {shownPhase === "ANSWERING" && view.round && view.round.phone && !view.submitted ? (
             <PhoneInput
               spec={view.round.phone}
@@ -103,12 +110,11 @@ export default function PlayPage() {
               }}
             />
           ) : null}
-          {view.submitted ? <p>Já respondeste</p> : null}
-          {shownPhase === "LOBBY" ? <p>À espera do anfitrião</p> : null}
+          {view.submitted && shownPhase === "ANSWERING" ? <div className="qr-card">Já respondeste. Olha para a TV.</div> : null}
           {shownPhase === "LEADERBOARD" ? <Leaderboard players={view.players} previousRanks={{}} personalId={view.you.id} /> : null}
           {shownPhase === "PODIUM" ? <PodiumStage players={view.players} personalId={view.you.id} /> : null}
           {shownPhase === "REVEAL" && view.round ? (
-            <p data-testid="phone-result">
+            <div className="qr-card" data-testid="phone-result">
               {phoneResultLine(
                 view.round.type,
                 (view.round.deltas || []).filter(function (d) {
@@ -116,9 +122,9 @@ export default function PlayPage() {
                 })[0],
                 view.ownPayload,
               )}
-            </p>
+            </div>
           ) : null}
-          <div className="row">
+          {shownPhase === "PODIUM" || shownPhase === "LEADERBOARD" ? null : <div className="react-row">
             {REACTION_EMOJIS.map(function (emoji) {
               return (
                 <button
@@ -132,7 +138,7 @@ export default function PlayPage() {
                 </button>
               );
             })}
-          </div>
+          </div>}
         </div>
       ) : (
         <p>A carregar…</p>

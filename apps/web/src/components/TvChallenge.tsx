@@ -21,8 +21,8 @@ export function TvChallenge({
   const data = payload.data as Record<string, unknown>;
   return (
     <div>
-      <p className="prompt">{payload.prompt}</p>
-      {payload.type === "speed_math" ? <div className="code">{String(data.expression || "")}</div> : null}
+      {payload.type === "trivia" ? null : <p className="prompt">{payload.prompt}</p>}
+      {payload.type === "speed_math" ? <div className="tv-hero-num">{String(data.expression || "")}</div> : null}
       {payload.type === "count_objects" ? (
         <CountCrowd
           items={(data.items as CountItem[]) || []}
@@ -44,7 +44,7 @@ export function TvChallenge({
       ) : null}
       {payload.type === "reaction" ? <ReactionTv goAt={goAt} serverNow={serverNow} /> : null}
       {payload.type === "trivia" ? (
-        <TriviaTv question={String(data.question || "")} options={(data.options as { id: string; text: string }[]) || []} />
+        <TriviaTv question={String(data.question || payload.prompt || "")} options={(data.options as { id: string; text: string }[]) || []} />
       ) : null}
     </div>
   );
@@ -76,12 +76,10 @@ export function CountCrowd({
   }
   return (
     <svg
+      className="tv-figure tv-figure-crowd"
       viewBox="0 0 100 100"
-      width="70vw"
-      height="50vh"
       role="img"
       aria-label="Figura para estimar"
-      style={{ display: "block", margin: "0 auto" }}
     >
       <rect x="0" y="0" width="100" height="100" fill="#F8FAFC" />
       {items.map(function (item, i) {
@@ -103,7 +101,7 @@ export interface Scale {
 export function ScalesList({ scales, solution }: { scales: Scale[]; solution?: Scale }) {
   const rows = solution ? scales.concat([solution]) : scales;
   return (
-    <div>
+    <div className={"tv-scales tv-scales-" + rows.length}>
       {rows.map(function (row, i) {
         const solved = Boolean(solution && i === rows.length - 1);
         return <ScaleSvg key={i} row={row} highlight={solved} />;
@@ -114,11 +112,11 @@ export function ScalesList({ scales, solution }: { scales: Scale[]; solution?: S
 
 function ScaleSvg({ row, highlight }: { row: Scale; highlight: boolean }) {
   return (
-    <svg viewBox="0 0 120 46" width="78vh" height="30vh" role="img" aria-label="Balança equilibrada" style={{ display: "block" }}>
-      <line x1="16" y1="14" x2="104" y2="14" stroke={highlight ? "#ffd54f" : "#ddd"} strokeWidth="1.8" />
-      <polygon points="60,14 52,30 68,30" fill={highlight ? "#ffd54f" : "#bbb"} />
-      <rect x="4" y="16" width="44" height="22" rx="2" fill="#1c1c1c" stroke="#888" />
-      <rect x="72" y="16" width="44" height="22" rx="2" fill="#1c1c1c" stroke="#888" />
+    <svg className="tv-figure tv-figure-scale" viewBox="0 0 120 46" role="img" aria-label="Balança equilibrada">
+      <line x1="16" y1="14" x2="104" y2="14" stroke={highlight ? "#F59F00" : "#94A3B8"} strokeWidth="1.8" />
+      <polygon points="60,14 52,30 68,30" fill={highlight ? "#FFD43B" : "#CBD5E1"} />
+      <rect x="4" y="16" width="44" height="22" rx="3" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="0.8" />
+      <rect x="72" y="16" width="44" height="22" rx="3" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="0.8" />
       <PanItems items={row.left} x={26} />
       <PanItems items={row.right} x={94} />
     </svg>
@@ -126,16 +124,22 @@ function ScaleSvg({ row, highlight }: { row: Scale; highlight: boolean }) {
 }
 
 function PanItems({ items, x }: { items: string[]; x: number }) {
-  const size = items.length > 4 ? 6.2 : 7.4;
-  const start = x - ((items.length - 1) * size) / 2;
+  const perRow = items.length > 6 ? 6 : Math.max(items.length, 1);
+  const rows: string[][] = [];
+  for (let i = 0; i < items.length; i += perRow) rows.push(items.slice(i, i + perRow));
+  const size = perRow > 4 ? 5.2 : perRow > 2 ? 6.2 : 7.6;
   return (
     <g>
-      {items.map(function (item, i) {
-        return (
-          <text key={i} x={start + i * size} y="31" textAnchor="middle" fontSize={size}>
-            {item}
-          </text>
-        );
+      {rows.map(function (row, rowIndex) {
+        const start = x - ((row.length - 1) * size) / 2;
+        const y = rows.length === 1 ? 31 : 26.5 + rowIndex * 7.2;
+        return row.map(function (item, i) {
+          return (
+            <text key={rowIndex + "-" + i} x={start + i * size} y={y} textAnchor="middle" fontSize={size}>
+              {item}
+            </text>
+          );
+        });
       })}
     </g>
   );
@@ -144,7 +148,7 @@ function PanItems({ items, x }: { items: string[]; x: number }) {
 function ColourGrid({ size, cells }: { size: number; cells: string[] }) {
   const cell = Math.floor(60 / size);
   return (
-    <svg viewBox={"0 0 " + size * cell + " " + size * cell} width="60vh" height="60vh" role="img" aria-label="Grelha de cores">
+    <svg className="tv-figure tv-figure-square" viewBox={"0 0 " + size * cell + " " + size * cell} role="img" aria-label="Grelha de cores">
       {cells.map(function (fill, i) {
         const x = (i % size) * cell;
         const y = Math.floor(i / size) * cell;
@@ -173,11 +177,11 @@ function ColourGrid({ size, cells }: { size: number; cells: string[] }) {
 
 function Dots({ dots }: { dots: boolean[] }) {
   return (
-    <svg viewBox="0 0 100 100" width="50vh" height="50vh" role="img" aria-label="Percentagem preenchida">
+    <svg className="tv-figure tv-figure-square" viewBox="0 0 100 100" role="img" aria-label="Percentagem preenchida">
       {dots.map(function (on, i) {
         const x = (i % 10) * 10 + 5;
         const y = Math.floor(i / 10) * 10 + 5;
-        return <circle key={i} cx={x} cy={y} r="3.4" fill={on ? "#ffd54f" : "#333"} />;
+        return <circle key={i} cx={x} cy={y} r="3.4" fill={on ? "#3B5BDB" : "#CBD5E1"} />;
       })}
     </svg>
   );
@@ -219,7 +223,7 @@ function MemoryPlay({
     [playing, roundIndex, symbolMs, sequence.length],
   );
   const current = !playing ? "Prepara-te" : idx >= 0 ? sequence[idx] : idx === -2 ? "Agora responde!" : "Prepara-te";
-  return <div className="code">{current}</div>;
+  return <div className="tv-hero-num">{current}</div>;
 }
 
 function ReactionTv({ goAt, serverNow }: { goAt?: number; serverNow: number }) {
@@ -227,11 +231,11 @@ function ReactionTv({ goAt, serverNow }: { goAt?: number; serverNow: number }) {
   return (
     <div
       style={{
-        width: "40vw",
-        height: "40vh",
+        width: "36vw",
+        height: "32vh",
         background: green ? "#20C997" : "#FF6B6B",
         borderRadius: 24,
-        margin: "2vh auto",
+        margin: "1.2vh auto",
       }}
     />
   );
@@ -241,13 +245,15 @@ function TriviaTv({ question, options }: { question: string; options: { id: stri
   return (
     <div>
       <p className="prompt">{question}</p>
-      {options.map(function (opt) {
-        return (
-          <div key={opt.id} className={"tv-choice tv-choice-" + opt.id}>
-            {opt.id}. {opt.text}
-          </div>
-        );
-      })}
+      <div className="tv-choices">
+        {options.map(function (opt) {
+          return (
+            <div key={opt.id} className={"tv-choice tv-choice-" + opt.id}>
+              {opt.id}. {opt.text}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

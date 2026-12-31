@@ -58,7 +58,7 @@ export const countObjects: ChallengeModule<
     return {
       private: { emoji, count, items: shuffled, visibleMs },
       tv: { prompt, items: shuffled, emoji, visibleMs },
-      phone: { kind: "numeric", prompt: "A tua estimativa", min: 0, max: 999 },
+      phone: { kind: "numeric", prompt: prompt, min: 0, max: 999 },
       introMs: TIMERS_MS.ROUND_INTRO,
       answerMs: TIMERS_MS.count_objects,
     };

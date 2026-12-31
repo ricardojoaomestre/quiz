@@ -12,6 +12,53 @@ import { phoneResultLine } from "@/lib/results";
 import { readStore, storageKey, writeStore } from "@/lib/party";
 import { connectRoom, type SocketHandle } from "@/lib/socket";
 
+function HostActions({
+  view,
+  act,
+}: {
+  view: HostView;
+  act: (action: string, targetPlayerId?: string) => void;
+}) {
+  return (
+    <div className="host-actions">
+      {view.phase === "PODIUM" ? null : (
+        <>
+          <button className="btn" data-testid="host-pause" onClick={() => act(view.phase === "PAUSED" ? "RESUME" : "PAUSE")}>
+            {view.phase === "PAUSED" ? "Retomar" : "Pausa"}
+          </button>
+          <button className="btn" data-testid="host-skip" onClick={() => act("SKIP_ROUND")}>
+            Saltar
+          </button>
+          <button className="btn" data-testid="host-next" onClick={() => act("NEXT")}>
+            Seguinte
+          </button>
+        </>
+      )}
+      <button className="btn btn-secondary" data-testid="host-end" onClick={() => act("END_GAME")}>
+        Terminar
+      </button>
+      {view.phase === "PODIUM" ? (
+        <button className="btn" data-testid="host-again" onClick={() => act("PLAY_AGAIN")}>
+          Jogar outra vez
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function phaseLabel(phase: string): string {
+  const map: Record<string, string> = {
+    LOBBY: "Sala de espera",
+    ROUND_INTRO: "Nova ronda",
+    ANSWERING: "A responder",
+    REVEAL: "Resposta",
+    LEADERBOARD: "Classificação",
+    PODIUM: "Pódio",
+    PAUSED: "Pausa",
+  };
+  return map[phase] || phase;
+}
+
 function HostInner() {
   const params = useParams<{ roomCode: string }>();
   const search = useSearchParams();
@@ -77,12 +124,19 @@ function HostInner() {
     if (sock) sock.send({ type: "HOST_ACTION", action: action, targetPlayerId: targetPlayerId });
   }
 
+  const answering = Boolean(
+    view && view.hostPlays && view.phase === "ANSWERING" && view.round && view.round.phone && !view.submitted,
+  );
+  const showHostThumb = Boolean(view && view.phase !== "LOBBY" && !answering);
+
   return (
-    <main className="page phone stack" data-testid="host-page">
+    <main className={"page phone host" + (showHostThumb ? " host-game" : "")} data-testid="host-page">
       <StageBackground />
+      <p className="phone-kicker">Comando da sala</p>
       <h1>Anfitrião · {roomCode}</h1>
       <button
         className="btn btn-secondary"
+        style={{ marginBottom: 10 }}
         data-testid="host-mute"
         onClick={function () {
           unlockAudio();
@@ -96,15 +150,16 @@ function HostInner() {
       {status ? <div className="banner">{status}</div> : null}
       {error ? <div className="banner">{error}</div> : null}
       {view ? (
-        <div className="stack">
-          <p>
-            Fase: {view.phase} · Jogadores: {view.players.length}
+        <div>
+          <p className="phone-kicker">
+            {phaseLabel(view.phase)} · {view.players.length} jogadores
           </p>
           {view.phase === "LOBBY" ? (
-            <div className="stack">
+            <div>
               <button
-                className="btn"
+                className="btn btn-secondary"
                 data-testid="host-plays"
+                style={{ width: "100%", marginBottom: 10 }}
                 onClick={function () {
                   if (sock) sock.send({ type: "SET_HOST_PLAYS", hostPlays: !view.hostPlays });
                 }}
@@ -112,11 +167,13 @@ function HostInner() {
                 {view.hostPlays ? "Só controlar" : "Também jogo"}
               </button>
               {view.hostPlays ? (
-                <div className="stack">
+                <div>
                   <input className="input" value={nickname} onChange={(e) => setNickname(e.target.value)} />
+                  <div style={{ height: 12 }} />
                   <CharacterPicker color={color} accessory={accessory} onColor={setColor} onAccessory={setAccessory} />
                   <button
                     className="btn"
+                    style={{ width: "100%", margin: "12px 0" }}
                     onClick={function () {
                       if (sock) sock.send({ type: "SET_PROFILE", nickname: nickname, avatarId: avatarId });
                     }}
@@ -125,28 +182,11 @@ function HostInner() {
                   </button>
                 </div>
               ) : null}
-              <button className="btn qr-btn" data-testid="host-start" onClick={() => act("START")}>
-                Começar
-              </button>
             </div>
           ) : null}
-          <div className="row">
-            <button className="btn" data-testid="host-pause" onClick={() => act(view.phase === "PAUSED" ? "RESUME" : "PAUSE")}>
-              {view.phase === "PAUSED" ? "Retomar" : "Pausa"}
-            </button>
-            <button className="btn" data-testid="host-skip" onClick={() => act("SKIP_ROUND")}>
-              Saltar
-            </button>
-            <button className="btn" data-testid="host-next" onClick={() => act("NEXT")}>
-              Seguinte
-            </button>
-            <button className="btn btn-secondary" data-testid="host-end" onClick={() => act("END_GAME")}>
-              Terminar
-            </button>
-            <button className="btn" data-testid="host-again" onClick={() => act("PLAY_AGAIN")}>
-              Jogar outra vez
-            </button>
-          </div>
+          {view.phase === "LOBBY" || !answering ? null : (
+            <HostActions view={view} act={act} />
+          )}
           {view.hostPlays && view.phase === "REVEAL" && view.round && view.you ? (
             <p data-testid="phone-result">
               {phoneResultLine(
@@ -158,7 +198,7 @@ function HostInner() {
               )}
             </p>
           ) : null}
-          {view.hostPlays && view.phase === "ANSWERING" && view.round && view.round.phone && !view.submitted ? (
+          {answering && view.round && view.round.phone ? (
             <PhoneInput
               spec={view.round.phone}
               disabled={false}
@@ -173,18 +213,32 @@ function HostInner() {
               }}
             />
           ) : null}
-          <ul>
+          <div style={{ marginTop: 12 }}>
             {view.players.map(function (p) {
               return (
-                <li key={p.id}>
-                  {p.nickname} ({p.score}){" "}
+                <div key={p.id} className="host-player">
+                  <span>
+                    {p.nickname} · <span className="num">{p.score}</span>
+                  </span>
                   <button className="btn btn-secondary" data-testid={"kick-" + p.id} onClick={() => act("KICK", p.id)}>
                     Expulsar
                   </button>
-                </li>
+                </div>
               );
             })}
-          </ul>
+          </div>
+          {view.phase === "LOBBY" ? (
+            <div className="thumb-bar">
+              <button className="btn qr-btn" data-testid="host-start" onClick={() => act("START")}>
+                Começar
+              </button>
+            </div>
+          ) : null}
+          {showHostThumb ? (
+            <div className="thumb-bar host-thumb">
+              <HostActions view={view} act={act} />
+            </div>
+          ) : null}
         </div>
       ) : (
         <p>A carregar…</p>

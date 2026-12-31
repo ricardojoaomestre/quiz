@@ -45,7 +45,7 @@ export function buildTrivia(item: TriviaItem, rng: { shuffle<T>(items: T[]): T[]
   return {
     private: priv,
     tv: { prompt: "Trivia", question: item.question, options },
-    phone: { kind: "choice" as const, prompt: "Escolhe a resposta", options },
+    phone: { kind: "choice" as const, prompt: item.question, options },
     introMs: TIMERS_MS.ROUND_INTRO,
     answerMs: TIMERS_MS.trivia,
   };

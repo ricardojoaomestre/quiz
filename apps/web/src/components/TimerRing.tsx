@@ -7,15 +7,15 @@ export function TimerRing({ remaining, total }: { remaining: number | null; tota
   const warn = remaining <= 5;
   return (
     <div className={"timer-ring" + (warn ? " is-warn" : "")} aria-label={remaining + " segundos"}>
-      <svg viewBox="0 0 72 72" width="72" height="72">
-        <circle cx="36" cy="36" r={r} fill="none" stroke="#E2E8F0" strokeWidth="6" />
+      <svg viewBox="0 0 72 72">
+        <circle cx="36" cy="36" r={r} fill="none" stroke="#E2E8F0" strokeWidth="7" />
         <circle
           cx="36"
           cy="36"
           r={r}
           fill="none"
           stroke={warn ? "#FF6B6B" : "#3B5BDB"}
-          strokeWidth="6"
+          strokeWidth="7"
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - pct)}

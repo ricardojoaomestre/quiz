@@ -102,12 +102,13 @@ function JoinRoomInner() {
   }
 
   return (
-    <main className="page phone stack">
+    <main className="page phone">
       <StageBackground />
-      <h1>Entrar na sala {roomCode}</h1>
-      <p className="muted">{status}</p>
+      <p className="phone-kicker">Sala {roomCode}</p>
+      <h1>Escolhe a tua personagem</h1>
+      {status ? <p className="phone-kicker">{status}</p> : null}
       {error ? <div className="banner">{error}</div> : null}
-      <form className="stack" onSubmit={onSubmit}>
+      <form onSubmit={onSubmit} className="join-form">
         <input
           className="input"
           data-testid="nickname"
@@ -116,6 +117,7 @@ function JoinRoomInner() {
           placeholder="O teu nome"
           maxLength={14}
         />
+        <div style={{ height: 12 }} />
         <CharacterPicker color={color} accessory={accessory} onColor={setColor} onAccessory={setAccessory} />
         <div className="thumb-bar">
           <button className="btn qr-btn" data-testid="join-submit" type="submit">

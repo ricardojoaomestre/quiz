@@ -1,5 +1,6 @@
 "use client";
 
+import { StageBackground } from "@/components/StageBackground";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useState } from "react";
 import { isRoomCode, normalizeRoomCode } from "@quiz/protocol";
@@ -14,9 +15,11 @@ function JoinCodeInner() {
     if (isRoomCode(next)) router.push("/j/" + next);
   }
   return (
-    <main className="page phone stack">
-      <h1>Entrar</h1>
-      <form className="stack" onSubmit={onSubmit}>
+    <main className="page phone">
+      <StageBackground />
+      <p className="phone-kicker">Quiz de festa</p>
+      <h1>Entrar na sala</h1>
+      <form onSubmit={onSubmit}>
         <input
           className="input"
           value={code}
@@ -25,9 +28,11 @@ function JoinCodeInner() {
           autoCapitalize="characters"
           placeholder="Código"
         />
-        <button className="btn" type="submit">
-          Continuar
-        </button>
+        <div className="thumb-bar">
+          <button className="btn" type="submit">
+            Continuar
+          </button>
+        </div>
       </form>
     </main>
   );

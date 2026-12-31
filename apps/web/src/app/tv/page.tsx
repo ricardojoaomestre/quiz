@@ -61,17 +61,20 @@ export default function TvCreatePage() {
   return (
     <main className="tv">
       <StageBackground />
-      <h1>Quiz de festa</h1>
-      <p className="prompt">Carrega em OK no comando para ligar o ecrã.</p>
-      <p>
-        <button className="btn qr-btn tv-ok" autoFocus data-testid="tv-start" onClick={start}>
-          Ligar o ecrã
-        </button>
-      </p>
-      <p className="muted">{status}</p>
-      <p className="muted">
-        Se este ecrã falhar no browser da TV, abre <a href="/tv-lite.html">/tv-lite.html</a>.
-      </p>
+      <div className="tv-start">
+        <p className="tv-kicker">Ecrã da sala</p>
+        <h1>Quiz de festa</h1>
+        <p className="prompt">Carrega em OK no comando para ligar o ecrã.</p>
+        <p>
+          <button className="btn qr-btn tv-ok" autoFocus data-testid="tv-start" onClick={start}>
+            Ligar o ecrã
+          </button>
+        </p>
+        <p className="tv-status">{status}</p>
+        <p className="tv-fallback">
+          Se este ecrã falhar no browser da TV, abre <a href="/tv-lite.html">/tv-lite.html</a>.
+        </p>
+      </div>
     </main>
   );
 }
