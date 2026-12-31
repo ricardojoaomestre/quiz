@@ -191,6 +191,38 @@
     return window.location.protocol + "//" + window.location.host;
   }
 
+  function mascotColor(avatarId) {
+    var color = String(avatarId || "cobalt-none").split("-")[0];
+    var map = {
+      cobalt: "#3B5BDB",
+      coral: "#FF6B6B",
+      sunshine: "#FFD43B",
+      mint: "#20C997",
+      grape: "#845EF7",
+      sky: "#38BDF8",
+    };
+    return map[color] || map.cobalt;
+  }
+
+  function mascotHtml(avatarId, title) {
+    var fill = mascotColor(avatarId);
+    return (
+      "<svg viewBox='0 -8 80 104' width='72' height='94' role='img' aria-label='" +
+      esc(title || "Personagem") +
+      "'>" +
+      "<ellipse cx='40' cy='86' rx='18' ry='4' fill='rgba(15,23,42,0.12)'></ellipse>" +
+      "<rect x='16' y='10' width='48' height='68' rx='24' fill='" +
+      fill +
+      "' stroke='rgba(15,23,42,0.12)' stroke-width='1.4'></rect>" +
+      "<ellipse cx='31' cy='40' rx='4.2' ry='5.2' fill='#0F172A'></ellipse>" +
+      "<ellipse cx='49' cy='40' rx='4.2' ry='5.2' fill='#0F172A'></ellipse>" +
+      "<circle cx='32.4' cy='38.4' r='1.3' fill='#fff'></circle>" +
+      "<circle cx='50.4' cy='38.4' r='1.3' fill='#fff'></circle>" +
+      "<path d='M32 56 Q40 63 48 56' fill='none' stroke='#0F172A' stroke-width='2.2' stroke-linecap='round'></path>" +
+      "</svg>"
+    );
+  }
+
   function qrBlock(value, label, big) {
     return (
       "<div class='qr" +
@@ -346,7 +378,7 @@
 
   function challengeHtml(round, reveal) {
     var data = (round.tv && round.tv.data) || {};
-    var html = "<p class='prompt'>" + esc(round.tv && round.tv.prompt) + "</p>";
+    var html = round.type === "trivia" ? "" : "<p class='prompt'>" + esc(round.tv && round.tv.prompt) + "</p>";
     if (round.type === "speed_math") html += "<div class='code'>" + esc(data.expression) + "</div>";
     if (round.type === "count_objects") {
       var hidden = !reveal && view.phase === "ANSWERING" && round.visibleUntil && Date.now() + clockOffset >= round.visibleUntil;
@@ -370,7 +402,7 @@
         else if (memoryIndex === -2) label = "Agora responde!";
       }
       if (reveal && round.reveal) label = (round.reveal.sequence || []).join(" · ");
-      html += "<div class='code'>" + esc(label) + "</div>";
+      html += "<div class='seq-line'>" + esc(label) + "</div>";
     }
     if (round.type === "reaction") {
       var green = round.goAt && Date.now() + clockOffset >= round.goAt;
@@ -427,8 +459,9 @@
     if (view.phase === "PAUSED") html += "<div class='banner'>Pausa</div>";
     if (view.phase === "LOBBY") html += "<div class='muted'>Sala</div><div class='code'>" + view.roomCode + "</div>";
     else html += "<div class='code-badge'>" + view.roomCode + "</div>";
-    html +=
-      "<p><button id='reissue' class='tv-ok'>Novo QR do anfitrião</button></p>";
+    if (view.phase === "LOBBY") {
+      html += "<p><button id='reissue' class='tv-ok'>Novo QR do anfitrião</button></p>";
+    }
     if (view.phase === "LOBBY") {
       var joinUrl = pageOrigin() + "/j/" + view.roomCode;
       var hostToken = view.hostKey || hostKey;
@@ -461,7 +494,7 @@
           " s</p></div>";
       } else if (view.phase !== "REVEAL" && view.phase !== "LEADERBOARD") html += challengeHtml(view.round, false);
       if (view.phase === "REVEAL") {
-        html += "<h2>Resposta</h2><p class='code'>" + esc(revealAnswer(view.round)) + "</p>";
+        html += "<h2>Resposta</h2><p class='reveal-answer'>" + esc(revealAnswer(view.round)) + "</p>";
         html += challengeHtml(view.round, true);
         html += "<ul class='podium'>";
         var deltas = view.round.deltas || [];
@@ -482,23 +515,24 @@
       }
       html += "</ol>";
     }
-    html += "<div class='tv-players'>";
-    var list = view.players || [];
+    var showPlayers = view.phase !== "REVEAL" && view.phase !== "LEADERBOARD" && view.phase !== "PODIUM";
+    html += showPlayers ? "<div class='tv-players'>" : "";
+    var list = showPlayers ? view.players || [] : [];
     for (var i = 0; i < list.length; i++) {
       var locked = view.round && view.round.lockedIn && view.round.lockedIn.indexOf(list[i].id) >= 0;
       html +=
         "<div class='tv-player" +
         (list[i].connected ? "" : " off") +
         (locked ? " locked" : "") +
-        "'><div>" +
-        list[i].avatarId +
-        "</div><div>" +
+        "'>" +
+        mascotHtml(list[i].avatarId, list[i].nickname) +
+        "<div>" +
         esc(list[i].nickname || "…") +
         "</div><div>" +
         list[i].score +
         "</div></div>";
     }
-    html += "</div>";
+    if (showPlayers) html += "</div>";
     root.innerHTML = html;
     if ($("reissue")) {
       $("reissue").onclick = function () {
