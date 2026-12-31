@@ -37,6 +37,7 @@ import { hostView, playerView, tvView } from "./views.js";
 export interface RoomOptions {
   now?: () => number;
   shortGame?: boolean;
+  commit?: string;
 }
 
 export interface HandleResult {
@@ -55,6 +56,7 @@ export class Room {
   private limits = new SlidingWindow();
   private now: () => number;
   shortGame: boolean;
+  private commit?: string;
 
   constructor(
     readonly roomCode: string,
@@ -62,6 +64,7 @@ export class Room {
   ) {
     this.now = options.now ?? (() => Date.now());
     this.shortGame = Boolean(options.shortGame);
+    this.commit = options.commit || undefined;
   }
 
   restore(snapshot: InternalRoom) {
@@ -884,7 +887,7 @@ export class Room {
     const now = this.now();
     if (session.roles.includes("tv")) {
       const showKey = !this.room.hostClaimed && now < this.room.hostQrUntil && Boolean(this.room.hostKeyPlainOnce);
-      return tvView(this.room, now, showKey);
+      return { ...tvView(this.room, now, showKey), serverCommit: this.commit };
     }
     if (session.roles.includes("host")) {
       const player = this.answeringPlayer(session);

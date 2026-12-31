@@ -514,6 +514,9 @@
       }
       html += "</div><div class='lobby-copy'>";
       html += "<h2>À espera do anfitrião</h2>";
+      html +=
+        "<div class='version'>web " + (window.QUIZ_WEB_COMMIT || "desconhecido") +
+        " · servidor " + (view.serverCommit || "desconhecido") + "</div>";
       html += urlLine("Entra em", window.location.host, "/j/" + view.roomCode);
       if (view.hostQrVisible && hostToken) {
         html += urlLine("Anfitrião:", window.location.host, "/h/" + view.roomCode + "?k=" + hostToken);

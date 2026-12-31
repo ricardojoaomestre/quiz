@@ -193,6 +193,7 @@ a { color: var(--cobalt); }
 }
 .tv-lobby-copy { margin-left: 2.4vw; max-width: 42vw; }
 .tv-lobby-copy h2 { font-size: 2.8vw; }
+.tv-version { color: var(--faint); font-size: 1.15vw; font-variant-numeric: tabular-nums; }
 .tv-join {
   margin: 0.6vh 0 0;
   font-size: 2.3vw;
