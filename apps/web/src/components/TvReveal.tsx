@@ -54,7 +54,14 @@ export function TvReveal({
       {round.type === "memory_sequence" ? (
         <p className="prompt">{((reveal.sequence as string[]) || []).join(" · ")}</p>
       ) : null}
-      {round.type === "trivia" ? <TriviaReveal reveal={reveal} /> : null}
+      {round.type === "trivia" ? <TriviaReveal reveal={reveal} answers={round.answers || []} /> : null}
+      {round.type === "count_objects" || round.type === "estimate_pct" || round.type === "speed_math" || round.type === "balance_scales" ? (
+        <NumberLine
+          answers={round.answers || []}
+          players={players}
+          truth={Number(reveal.count || reveal.percent || reveal.answer || 0)}
+        />
+      ) : null}
       {round.type === "reaction" ? <p className="prompt">Tempos de reacção</p> : null}
         </div>
         <RoundScores players={players} deltas={round.deltas || []} answers={round.answers || []} type={round.type} />
@@ -154,17 +161,81 @@ function ColourReveal({ size, cells, oddIndex }: { size: number; cells: string[]
   );
 }
 
-function TriviaReveal({ reveal }: { reveal: Record<string, unknown> }) {
+function TriviaReveal({
+  reveal,
+  answers,
+}: {
+  reveal: Record<string, unknown>;
+  answers: { playerId: string; payload: unknown }[];
+}) {
   const options = (reveal.options as { id: string; text: string }[]) || [];
   const correctId = String(reveal.correctId || "");
+  const colors: Record<string, string> = { A: "#FF6B6B", B: "#3B5BDB", C: "#FFD43B", D: "#20C997" };
+  const total = Math.max(1, answers.length);
   return (
     <div>
       <p className="prompt">{String(reveal.question || "")}</p>
       {options.map(function (opt) {
+        const votes = answers.filter(function (a) {
+          return a.payload === opt.id;
+        }).length;
         return (
-          <div key={opt.id} className="prompt" style={{ color: opt.id === correctId ? "#ffd54f" : "#fff" }}>
-            {opt.id}. {opt.text}
-            {opt.id === correctId ? " ✓" : ""}
+          <div key={opt.id} className="vote-row">
+            <div className="prompt" style={{ color: opt.id === correctId ? "#0F766E" : "#0F172A" }}>
+              {opt.id}. {opt.text}
+              {opt.id === correctId ? " ✓" : ""}
+            </div>
+            <div className="vote-track">
+              <div className="vote-fill" style={{ width: (votes / total) * 100 + "%", background: colors[opt.id] || "#3B5BDB" }} />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function NumberLine({
+  answers,
+  players,
+  truth,
+}: {
+  answers: { playerId: string; payload: unknown }[];
+  players: PlayerPublic[];
+  truth: number;
+}) {
+  const guesses = answers
+    .map(function (answer) {
+      const guess = typeof answer.payload === "number" ? answer.payload : Number(answer.payload);
+      return { playerId: answer.playerId, guess: guess };
+    })
+    .filter(function (row) {
+      return Number.isFinite(row.guess);
+    });
+  const values = guesses.map(function (g) {
+    return g.guess;
+  }).concat([truth]);
+  const min = Math.min.apply(null, values.concat([0]));
+  const max = Math.max.apply(null, values.concat([min + 1]));
+  let best = Infinity;
+  guesses.forEach(function (g) {
+    best = Math.min(best, Math.abs(g.guess - truth));
+  });
+  return (
+    <div className="number-line" data-testid="number-line">
+      <div className="number-mark" style={{ left: ((truth - min) / (max - min)) * 100 + "%" }}>
+        <strong className="num">{truth}</strong>
+      </div>
+      {guesses.map(function (g) {
+        const left = ((g.guess - min) / (max - min)) * 100;
+        const close = Math.abs(g.guess - truth) === best;
+        const player = players.filter(function (p) {
+          return p.id === g.playerId;
+        })[0];
+        return (
+          <div key={g.playerId} className="number-mark" style={{ left: left + "%" }}>
+            {close ? "👑" : ""}
+            <div>{player ? player.nickname : ""}</div>
           </div>
         );
       })}

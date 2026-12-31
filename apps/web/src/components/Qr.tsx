@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 
-export function Qr({ value, label }: { value: string; label: string }) {
+export function Qr({ value, label, glow }: { value: string; label: string; glow?: boolean }) {
   const [svg, setSvg] = useState("");
   useEffect(
     function () {
@@ -23,8 +23,8 @@ export function Qr({ value, label }: { value: string; label: string }) {
   );
   return (
     <div>
-      <div className="tv-qr" aria-label={label} dangerouslySetInnerHTML={{ __html: svg }} />
-      <div className="muted">{label}</div>
+      <div className={"tv-qr" + (glow ? " glow" : "")} aria-label={label} dangerouslySetInnerHTML={{ __html: svg }} />
+      <div className="qr-label">{label}</div>
     </div>
   );
 }

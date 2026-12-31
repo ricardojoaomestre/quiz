@@ -1,6 +1,9 @@
 "use client";
 
-import { AVATAR_IDS, type AvatarId, type PlayerView, type ServerEvent } from "@quiz/protocol";
+import { type PlayerView, type ServerEvent } from "@quiz/protocol";
+import { CharacterPicker } from "@/components/CharacterPicker";
+import { StageBackground } from "@/components/StageBackground";
+import { makeAvatar, type MascotAccessory, type MascotColor } from "@/lib/mascot";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { FormEvent, useEffect, useRef, useState } from "react";
@@ -13,7 +16,9 @@ function JoinRoomInner() {
   const roomCode = String(params.roomCode || "").toUpperCase();
   const router = useRouter();
   const [nickname, setNickname] = useState("");
-  const [avatarId, setAvatarId] = useState<AvatarId>("raposa");
+  const [color, setColor] = useState<MascotColor>("cobalt");
+  const [accessory, setAccessory] = useState<MascotAccessory>("none");
+  const avatarId = makeAvatar(color, accessory);
   const [error, setError] = useState(
     search.get("msg") === "kicked"
       ? "Foste expulso. Podes entrar outra vez com um nome."
@@ -21,7 +26,7 @@ function JoinRoomInner() {
         ? "A sessão anterior já não é válida. Entra outra vez."
         : "",
   );
-  const [status, setStatus] = useState("A ligar…");
+  const [status, setStatus] = useState("");
   const joining = useRef(false);
   const joinSock = useRef<ReturnType<typeof connectRoom> | null>(null);
 
@@ -98,6 +103,7 @@ function JoinRoomInner() {
 
   return (
     <main className="page phone stack">
+      <StageBackground />
       <h1>Entrar na sala {roomCode}</h1>
       <p className="muted">{status}</p>
       {error ? <div className="banner">{error}</div> : null}
@@ -110,26 +116,12 @@ function JoinRoomInner() {
           placeholder="O teu nome"
           maxLength={14}
         />
-        <div className="row">
-          {AVATAR_IDS.map(function (id) {
-            return (
-              <button
-                key={id}
-                type="button"
-                className={"btn" + (avatarId === id ? "" : " btn-secondary")}
-                data-testid={"avatar-" + id}
-                onClick={function () {
-                  setAvatarId(id);
-                }}
-              >
-                {id}
-              </button>
-            );
-          })}
+        <CharacterPicker color={color} accessory={accessory} onColor={setColor} onAccessory={setAccessory} />
+        <div className="thumb-bar">
+          <button className="btn qr-btn" data-testid="join-submit" type="submit">
+            Entrar
+          </button>
         </div>
-        <button className="btn" data-testid="join-submit" type="submit">
-          Entrar
-        </button>
       </form>
     </main>
   );

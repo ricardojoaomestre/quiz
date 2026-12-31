@@ -4,8 +4,13 @@ import type { PlayerView, ServerEvent } from "@quiz/protocol";
 import { REACTION_EMOJIS } from "@quiz/protocol";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Leaderboard } from "@/components/Leaderboard";
+import { Mascot } from "@/components/Mascot";
 import { PhoneInput } from "@/components/PhoneInput";
+import { PodiumStage } from "@/components/PodiumStage";
+import { StageBackground } from "@/components/StageBackground";
 import { phoneResultLine } from "@/lib/results";
+import { setMuted } from "@/lib/sound";
 import { clearStore, emitQuiz, readStore, storageKey } from "@/lib/party";
 import { connectRoom, type SocketHandle } from "@/lib/socket";
 
@@ -17,6 +22,11 @@ export default function PlayPage() {
   const [status, setStatus] = useState("A ligar…");
   const [error, setError] = useState("");
   const [sock, setSock] = useState<SocketHandle | null>(null);
+  const shownPhase = view ? (view.phase === "PAUSED" && view.pausedFrom ? view.pausedFrom : view.phase) : "";
+
+  useEffect(function () {
+    setMuted(true);
+  }, []);
 
   useEffect(
     function () {
@@ -65,16 +75,20 @@ export default function PlayPage() {
 
   return (
     <main className="page phone stack" data-testid="play-page">
+      <StageBackground />
       {status ? <div className="banner">{status}</div> : null}
       {error ? <div className="banner">{error}</div> : null}
       {view ? (
         <div>
-          <h1>
-            {view.you.nickname} · {view.you.score}
-          </h1>
+          <div className="qr-card">
+            <Mascot avatarId={view.you.avatarId} size={84} title={view.you.nickname} />
+            <h1>
+              {view.you.nickname} · <span className="num">{view.you.score}</span>
+            </h1>
+          </div>
           <p className="muted">{phaseLabel(view.phase)}</p>
           {view.phase === "PAUSED" ? <div className="banner">Pausa</div> : null}
-          {view.phase === "ANSWERING" && view.round && view.round.phone && !view.submitted ? (
+          {shownPhase === "ANSWERING" && view.round && view.round.phone && !view.submitted ? (
             <PhoneInput
               spec={view.round.phone}
               disabled={false}
@@ -90,8 +104,10 @@ export default function PlayPage() {
             />
           ) : null}
           {view.submitted ? <p>Já respondeste</p> : null}
-          {view.phase === "LOBBY" ? <p>À espera do anfitrião</p> : null}
-          {view.phase === "REVEAL" && view.round ? (
+          {shownPhase === "LOBBY" ? <p>À espera do anfitrião</p> : null}
+          {shownPhase === "LEADERBOARD" ? <Leaderboard players={view.players} previousRanks={{}} personalId={view.you.id} /> : null}
+          {shownPhase === "PODIUM" ? <PodiumStage players={view.players} personalId={view.you.id} /> : null}
+          {shownPhase === "REVEAL" && view.round ? (
             <p data-testid="phone-result">
               {phoneResultLine(
                 view.round.type,

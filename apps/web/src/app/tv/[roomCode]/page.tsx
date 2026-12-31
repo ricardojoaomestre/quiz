@@ -1,14 +1,20 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ServerEvent, TvView } from "@quiz/protocol";
 import { Qr } from "@/components/Qr";
 import { TvChallenge } from "@/components/TvChallenge";
 import { TvReveal } from "@/components/TvReveal";
+import { Leaderboard } from "@/components/Leaderboard";
+import { Mascot } from "@/components/Mascot";
+import { PodiumStage } from "@/components/PodiumStage";
+import { StageBackground } from "@/components/StageBackground";
+import { TimerRing } from "@/components/TimerRing";
 import { emitQuiz, readStore, storageKey } from "@/lib/party";
 import { sortPodium } from "@/lib/podium";
 import { connectRoom, type SocketHandle } from "@/lib/socket";
+import { isMuted, playSound, setMuted, startLobbyMusic, stopLobbyMusic, unlockAudio } from "@/lib/sound";
 
 export default function TvRoomPage() {
   const params = useParams<{ roomCode: string }>();
@@ -19,6 +25,11 @@ export default function TvRoomPage() {
   const [reactions, setReactions] = useState<string[]>([]);
   const [sock, setSock] = useState<SocketHandle | null>(null);
   const [now, setNow] = useState(Date.now());
+  const [muted, setMutedState] = useState(false);
+  const [prevRanks, setPrevRanks] = useState<Record<string, number>>({});
+  const lastTick = useRef(-1);
+  const phaseName = view ? (view.phase === "PAUSED" && view.pausedFrom ? view.pausedFrom : view.phase) : "";
+  const roundIndex = view && view.round ? view.round.index : -1;
 
   useEffect(
     function () {
@@ -45,6 +56,7 @@ export default function TvRoomPage() {
           }
           if (event.type === "PLAYER_LOCKED_IN") {
             emitQuiz("lockin", event.playerId);
+            playSound("lock");
             setView(function (prev) {
               if (!prev || !prev.round) return prev;
               if (prev.round.lockedIn.indexOf(event.playerId) >= 0) return prev;
@@ -114,32 +126,83 @@ export default function TvRoomPage() {
       : null;
   void now;
 
+  useEffect(
+    function () {
+      if (!view) return;
+      if (view.phase === "LOBBY") startLobbyMusic();
+      else stopLobbyMusic();
+      if (view.phase === "REVEAL") playSound("reveal");
+      if (view.phase === "LEADERBOARD") {
+        playSound("drumroll");
+        const ranks: Record<string, number> = {};
+        sortPodium(view.players).forEach(function (p, i) {
+          ranks[p.id] = i + 1;
+        });
+        setPrevRanks(function (prev) {
+          return Object.keys(prev).length ? prev : ranks;
+        });
+      }
+      if (view.phase === "PODIUM") playSound("fanfare");
+    },
+    [phaseName, roundIndex, view],
+  );
+
+  useEffect(
+    function () {
+      if (remaining === null || phaseName !== "ANSWERING") return;
+      if (lastTick.current === remaining) return;
+      lastTick.current = remaining;
+      if (remaining <= 5) playSound("warn");
+      else if (remaining <= 10) playSound("tick");
+    },
+    [remaining, phaseName],
+  );
+
   if (error && !view) {
     return (
       <main className="tv">
+        <StageBackground />
         <h1>TV</h1>
         <p className="prompt">{error}</p>
       </main>
     );
   }
 
+  const answerTotal = remaining || 1;
+
   return (
-    <main className={view && view.round && view.phase !== "LOBBY" && view.phase !== "PODIUM" ? "tv tv-round" : "tv"} data-testid="tv-room">
+    <main className={view && view.round && phaseName !== "LOBBY" && phaseName !== "PODIUM" ? "tv tv-round" : "tv"} data-testid="tv-room">
+      <StageBackground />
       {status !== "open" ? <div className="banner">A religar…</div> : null}
       {view && view.phase === "PAUSED" ? <div className="banner">Pausa</div> : null}
-      <div className="row">
+      <div className="tv-top">
         <div>
           <div className="muted">Sala</div>
-          <div className={view && view.phase === "REVEAL" ? "prompt" : "code"} data-testid="room-code">
+          <div className={phaseName === "REVEAL" ? "prompt" : "code"} data-testid="room-code">
             {roomCode}
           </div>
         </div>
-        {remaining !== null ? <div className="timer">{remaining}s</div> : null}
+        <div>
+          {remaining !== null ? <TimerRing remaining={remaining} total={Math.max(answerTotal, remaining)} /> : null}
+          <button
+            className="btn btn-secondary"
+            data-testid="tv-mute"
+            onClick={function () {
+              unlockAudio();
+              const next = !isMuted();
+              setMuted(next);
+              setMutedState(next);
+              if (!next && view && view.phase === "LOBBY") startLobbyMusic();
+            }}
+          >
+            {muted ? "Som desligado" : "Som ligado"}
+          </button>
+        </div>
       </div>
 
-      {!view || view.phase === "LOBBY" ? (
+      {!view || phaseName === "LOBBY" ? (
         <div className="row">
-          <Qr value={joinUrl} label="Jogadores" />
+          <Qr value={joinUrl} label="Jogadores" glow />
           {view && view.hostQrVisible && hostUrl ? <Qr value={hostUrl} label="Anfitrião (uma vez)" /> : null}
           <div>
             <h2>À espera do anfitrião</h2>
@@ -158,56 +221,56 @@ export default function TvRoomPage() {
           Novo QR do anfitrião
         </button>
       </p>
-      {view && view.hostQrVisible && hostUrl && view.phase !== "LOBBY" ? (
+      {view && view.hostQrVisible && hostUrl && phaseName !== "LOBBY" ? (
         <Qr value={hostUrl} label="Anfitrião (uma vez)" />
       ) : null}
 
-      {view && view.round && view.phase !== "LOBBY" && view.phase !== "PODIUM" ? (
+      {view && view.round && phaseName !== "LOBBY" && phaseName !== "PODIUM" ? (
         <div>
           <p className="muted">
             Ronda {view.round.index + 1}/{view.round.total} · {labelType(view.round.type)}
           </p>
-          {view.phase === "ROUND_INTRO" ? <h2>{labelType(view.round.type)}</h2> : null}
-          {view.round.tv && (view.phase === "ANSWERING" || view.phase === "ROUND_INTRO") ? (
+          {phaseName === "ROUND_INTRO" ? <h2>{labelType(view.round.type)}</h2> : null}
+          {view.round.tv && (phaseName === "ANSWERING" || phaseName === "ROUND_INTRO") ? (
             <TvChallenge
               payload={view.round.tv}
               goAt={view.round.goAt}
               visibleUntil={view.round.visibleUntil}
               serverNow={sock ? sock.clock.serverNow() : now}
-              phase={view.phase}
+              phase={phaseName}
               roundIndex={view.round.index}
             />
           ) : null}
-          {view.phase === "REVEAL" ? <TvReveal round={view.round} players={view.players} /> : null}
+          {phaseName === "REVEAL" ? <TvReveal round={view.round} players={view.players} /> : null}
         </div>
       ) : null}
 
-      {view && (view.phase === "LEADERBOARD" || view.phase === "PODIUM") ? (
-        <ol className="podium">
-          {sortPodium(view.players)
-            .map(function (p) {
-              return (
-                <li key={p.id}>
-                  {p.nickname} — {p.score}
-                </li>
-              );
-            })}
-        </ol>
-      ) : null}
+      {view && phaseName === "LEADERBOARD" ? <Leaderboard players={view.players} previousRanks={prevRanks} /> : null}
+      {view && phaseName === "PODIUM" ? <PodiumStage players={view.players} /> : null}
 
-      <div className="tv-players">
-        {(view ? view.players : []).map(function (p) {
-          const locked = view && view.round && view.round.lockedIn.indexOf(p.id) >= 0;
+      {view && phaseName !== "PODIUM" && phaseName !== "LEADERBOARD" ? (
+        <div className="tv-players">
+          {(view ? view.players : []).map(function (p) {
+            const locked = Boolean(view && view.round && view.round.lockedIn.indexOf(p.id) >= 0);
+            return (
+              <div key={p.id} className={"tv-player" + (locked ? " locked" : "") + (p.connected ? "" : " off")}>
+                <Mascot avatarId={p.avatarId} size={64} locked={locked} dim={!p.connected} title={p.nickname} />
+                <div>{p.nickname || "…"}</div>
+                <div className="num">{p.score}</div>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+      <div className="reaction-layer">
+        {reactions.map(function (emoji, i) {
           return (
-            <div key={p.id} className={"tv-player" + (locked ? " locked" : "") + (p.connected ? "" : " off")}>
-              <div>{p.avatarId}</div>
-              <div>{p.nickname || "…"}</div>
-              <div>{p.score}</div>
-            </div>
+            <span key={i} className="reaction-float" style={{ right: (i % 5) * 28 }}>
+              {emoji}
+            </span>
           );
         })}
       </div>
-      <div className="reaction-layer">{reactions.join(" ")}</div>
     </main>
   );
 }

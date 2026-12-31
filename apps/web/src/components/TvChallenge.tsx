@@ -83,7 +83,7 @@ export function CountCrowd({
       aria-label="Figura para estimar"
       style={{ display: "block", margin: "0 auto" }}
     >
-      <rect x="0" y="0" width="100" height="100" fill="#111" />
+      <rect x="0" y="0" width="100" height="100" fill="#F8FAFC" />
       {items.map(function (item, i) {
         return (
           <text key={i} x={item.x} y={item.y} fontSize={item.size} textAnchor="middle">
@@ -229,7 +229,8 @@ function ReactionTv({ goAt, serverNow }: { goAt?: number; serverNow: number }) {
       style={{
         width: "40vw",
         height: "40vh",
-        background: green ? "#2e7d32" : "#b71c1c",
+        background: green ? "#20C997" : "#FF6B6B",
+        borderRadius: 24,
         margin: "2vh auto",
       }}
     />
@@ -242,7 +243,7 @@ function TriviaTv({ question, options }: { question: string; options: { id: stri
       <p className="prompt">{question}</p>
       {options.map(function (opt) {
         return (
-          <div key={opt.id} className="prompt">
+          <div key={opt.id} className={"tv-choice tv-choice-" + opt.id}>
             {opt.id}. {opt.text}
           </div>
         );

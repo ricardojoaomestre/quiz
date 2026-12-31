@@ -1,6 +1,10 @@
 "use client";
 
-import { AVATAR_IDS, type AvatarId, type HostView, type ServerEvent } from "@quiz/protocol";
+import { type HostView, type ServerEvent } from "@quiz/protocol";
+import { CharacterPicker } from "@/components/CharacterPicker";
+import { StageBackground } from "@/components/StageBackground";
+import { makeAvatar, type MascotAccessory, type MascotColor } from "@/lib/mascot";
+import { isMuted, setMuted, unlockAudio } from "@/lib/sound";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { PhoneInput } from "@/components/PhoneInput";
@@ -17,7 +21,10 @@ function HostInner() {
   const [status, setStatus] = useState("A ligar…");
   const [sock, setSock] = useState<SocketHandle | null>(null);
   const [nickname, setNickname] = useState("Anfitrião");
-  const [avatarId, setAvatarId] = useState<AvatarId>("troféu");
+  const [color, setColor] = useState<MascotColor>("sunshine");
+  const [accessory, setAccessory] = useState<MascotAccessory>("crown");
+  const [muted, setMutedState] = useState(false);
+  const avatarId = makeAvatar(color, accessory);
 
   useEffect(
     function () {
@@ -72,7 +79,20 @@ function HostInner() {
 
   return (
     <main className="page phone stack" data-testid="host-page">
+      <StageBackground />
       <h1>Anfitrião · {roomCode}</h1>
+      <button
+        className="btn btn-secondary"
+        data-testid="host-mute"
+        onClick={function () {
+          unlockAudio();
+          const next = !isMuted();
+          setMuted(next);
+          setMutedState(next);
+        }}
+      >
+        {muted ? "Som desligado" : "Som ligado"}
+      </button>
       {status ? <div className="banner">{status}</div> : null}
       {error ? <div className="banner">{error}</div> : null}
       {view ? (
@@ -94,15 +114,7 @@ function HostInner() {
               {view.hostPlays ? (
                 <div className="stack">
                   <input className="input" value={nickname} onChange={(e) => setNickname(e.target.value)} />
-                  <div className="row">
-                    {AVATAR_IDS.map(function (id) {
-                      return (
-                        <button key={id} className="btn btn-secondary" type="button" onClick={() => setAvatarId(id)}>
-                          {id}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <CharacterPicker color={color} accessory={accessory} onColor={setColor} onAccessory={setAccessory} />
                   <button
                     className="btn"
                     onClick={function () {
@@ -113,7 +125,7 @@ function HostInner() {
                   </button>
                 </div>
               ) : null}
-              <button className="btn" data-testid="host-start" onClick={() => act("START")}>
+              <button className="btn qr-btn" data-testid="host-start" onClick={() => act("START")}>
                 Começar
               </button>
             </div>
