@@ -491,6 +491,7 @@ export class Room {
     if (this.room.round) {
       if (this.room.round.goAt) this.room.round.goAt += pausedFor;
       if (this.room.round.playbackEndsAt) this.room.round.playbackEndsAt += pausedFor;
+      if (this.room.round.visibleUntil) this.room.round.visibleUntil += pausedFor;
       if (this.room.round.endsAt) this.room.round.endsAt += pausedFor;
     }
     return this.syncAlarm();
@@ -694,6 +695,10 @@ export class Room {
     if (this.room.round.type === "memory_sequence") {
       const playbackMs = (this.room.round.private as { playbackMs: number }).playbackMs;
       this.room.round.playbackEndsAt = now + (this.shortGame ? 400 : playbackMs);
+    }
+    if (this.room.round.type === "count_objects") {
+      const visibleMs = (this.room.round.private as { visibleMs: number }).visibleMs;
+      this.room.round.visibleUntil = now + (this.shortGame ? 400 : visibleMs);
     }
     this.room.phaseEndsAt = now + this.room.round.answerMs;
     this.room.round.endsAt = this.room.phaseEndsAt;

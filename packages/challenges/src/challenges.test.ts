@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "./rng.js";
 import { registry } from "./registry.js";
-import { targetShownAlone, uniqueSolution } from "./balance_scales.js";
-import { closenessAccuracy, estimateAccuracy, reactionAccuracy, scoreFromAccuracy } from "./scoring.js";
+import { pansWithinLimit, uniqueAnswer } from "./balance_scales.js";
+import { closenessAccuracy, estimateAccuracy, reactionAccuracy, relativeEstimateAccuracy, scoreFromAccuracy } from "./scoring.js";
 import { buildPlaylist, difficultyForRound } from "./playlist.js";
 import { reactionReceiveOk } from "./reaction.js";
 import type { ChallengeType } from "@quiz/protocol";
@@ -35,6 +35,11 @@ describe("scoring", () => {
     expect(closenessAccuracy(5, 10)).toBe(0.5);
     expect(estimateAccuracy(50, 50)).toBe(1);
     expect(estimateAccuracy(80, 50)).toBe(0);
+    expect(relativeEstimateAccuracy(100, 100)).toBe(1);
+    expect(relativeEstimateAccuracy(105, 100)).toBe(1);
+    expect(relativeEstimateAccuracy(160, 100)).toBe(0);
+    expect(relativeEstimateAccuracy(130, 100)).toBeGreaterThan(0);
+    expect(relativeEstimateAccuracy(130, 100)).toBeLessThan(1);
     expect(reactionAccuracy(80, false)).toBe(0);
     expect(reactionAccuracy(150, false)).toBe(1);
     expect(reactionAccuracy(1000, false)).toBe(0);
@@ -75,17 +80,41 @@ describe("speed_math", () => {
 });
 
 describe("count_objects", () => {
-  it("counts targets and gives partial credit", () => {
+  it("builds a crowded estimate and scores relative closeness", () => {
+    const ranges = { 1: [60, 120], 2: [140, 240], 3: [260, 400] } as const;
+    for (const difficulty of [1, 2, 3] as const) {
+      const g = gen("count_objects", `count-${difficulty}`, difficulty);
+      const priv = g.private as { count: number; items: { emoji: string }[]; emoji: string; visibleMs: number };
+      expect(priv.count).toBeGreaterThanOrEqual(ranges[difficulty][0]);
+      expect(priv.count).toBeLessThanOrEqual(ranges[difficulty][1]);
+      expect(priv.items.filter((item) => item.emoji === priv.emoji)).toHaveLength(priv.count);
+      expect(priv.items.length).toBeLessThanOrEqual(420);
+      expect(priv.visibleMs).toBeGreaterThanOrEqual(6000);
+      expect(priv.visibleMs).toBeLessThanOrEqual(8000);
+      const tv = g.tv as Record<string, unknown>;
+      expect(tv.count).toBeUndefined();
+      expect(JSON.stringify(tv)).not.toMatch(/"answer"/);
+    }
     const g = gen("count_objects", "count-1", 1);
-    const priv = g.private as { count: number; shapes: { target: boolean }[] };
-    expect(priv.shapes.filter((s) => s.target)).toHaveLength(priv.count);
-    const tv = g.tv as { shapes: { target?: boolean }[] };
-    expect(tv.shapes.every((s) => s.target === undefined)).toBe(true);
-    const reveal = registry.count_objects.reveal(priv) as { targets: boolean[]; count: number };
-    expect(reveal.targets.filter(Boolean)).toHaveLength(priv.count);
-    const close = registry.count_objects.score(priv, priv.count + 1, { remainingMs: 0, durationMs: 20000, receivedAt: 1 });
+    const priv = g.private as { count: number };
+    const exact = registry.count_objects.score(priv, priv.count, { remainingMs: 0, durationMs: 20000, receivedAt: 1 });
+    expect(exact.accuracy).toBe(1);
+    const close = registry.count_objects.score(priv, Math.round(priv.count * 1.2), {
+      remainingMs: 0,
+      durationMs: 20000,
+      receivedAt: 1,
+    });
     expect(close.accuracy).toBeGreaterThan(0);
     expect(close.accuracy).toBeLessThan(1);
+    const far = registry.count_objects.score(priv, Math.round(priv.count * 1.7), {
+      remainingMs: 10000,
+      durationMs: 20000,
+      receivedAt: 1,
+    });
+    expect(far.accuracy).toBe(0);
+    expect(far.points).toBe(0);
+    const fast = registry.count_objects.score(priv, priv.count, { remainingMs: 20000, durationMs: 20000, receivedAt: 1 });
+    expect(fast.points).toBe(1100);
   });
 });
 
@@ -94,11 +123,33 @@ describe("balance_scales", () => {
     for (const difficulty of [1, 2, 3] as const) {
       for (let i = 0; i < 50; i++) {
         const g = gen("balance_scales", `sc-${difficulty}-${i}`, difficulty);
-        const priv = g.private as { objects: string[]; scales: never[]; weights: Record<string, number>; answer: number; ask: string };
-        const solved = uniqueSolution(priv.objects, priv.scales);
-        expect(solved).not.toBeNull();
-        expect(solved?.[priv.ask]).toBe(priv.answer);
-        expect(targetShownAlone(priv.scales, priv.ask)).toBe(false);
+        const priv = g.private as {
+          emojis: string[];
+          scales: { left: string[]; right: string[] }[];
+          answer: number;
+          askEmoji: string;
+          askCount: number;
+          unitEmoji: string;
+          prompt: string;
+        };
+        const solved = uniqueAnswer(priv.emojis, priv.scales, priv.askEmoji, priv.askCount, priv.unitEmoji);
+        expect(solved).toBe(priv.answer);
+        expect(priv.answer).toBeGreaterThanOrEqual(1);
+        expect(priv.answer).toBeLessThanOrEqual(12);
+        expect(pansWithinLimit(priv.scales)).toBe(true);
+        expect(priv.scales).toHaveLength(difficulty === 1 ? 1 : 2);
+        expect(priv.prompt).toMatch(/^Quantas /);
+        const tvBlob = JSON.stringify(g.tv);
+        expect(tvBlob).not.toMatch(/"weights"/);
+        expect(tvBlob).not.toMatch(/"grams"/);
+        expect(priv.scales.every((row) => row.left.concat(row.right).every((item) => item.length > 1 || item.charCodeAt(0) > 127))).toBe(
+          true,
+        );
+        if (difficulty === 3) {
+          expect(priv.scales.some((row) => row.left.length + row.right.length > 2 && new Set(row.left.concat(row.right)).size > 1)).toBe(
+            true,
+          );
+        }
       }
     }
   });

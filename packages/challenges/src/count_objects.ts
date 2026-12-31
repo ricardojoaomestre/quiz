@@ -1,91 +1,79 @@
 import { TIMERS_MS } from "@quiz/protocol";
-import { closenessAccuracy, scoreFromAccuracy } from "./scoring.js";
+import { relativeEstimateAccuracy, scoreFromAccuracy } from "./scoring.js";
 import type { ChallengeModule } from "./types.js";
 
-export type ShapeKind = "circle" | "square" | "triangle";
-
-export interface CountShape {
-  kind: ShapeKind;
+export interface CountItem {
+  emoji: string;
   x: number;
   y: number;
   size: number;
-  fill: string;
-  target: boolean;
 }
 
 export interface CountPrivate {
-  targetKind: ShapeKind;
-  targetFill: string;
+  emoji: string;
   count: number;
-  shapes: CountShape[];
+  items: CountItem[];
+  visibleMs: number;
 }
 
-const FILLS = ["#d32f2f", "#1565c0", "#2e7d32", "#f9a825", "#6a1b9a"];
-const KINDS: ShapeKind[] = ["circle", "square", "triangle"];
-const KIND_PT: Record<ShapeKind, string> = {
-  circle: "círculos",
-  square: "quadrados",
-  triangle: "triângulos",
-};
+const TARGETS = ["🎈", "⭐", "🍀", "🍪", "🌸", "🐟", "🍄", "🎁"];
+const DISTRACTORS = ["🔵", "🟢", "🟣", "⚫", "🟤"];
+const MAX_ITEMS = 420;
 
-export type CountTvShape = Omit<CountShape, "target">;
+export type CountTvItem = CountItem;
 
 export const countObjects: ChallengeModule<
   CountPrivate,
-  { prompt: string; shapes: CountTvShape[]; targetKind: ShapeKind; targetFill: string },
+  { prompt: string; items: CountTvItem[]; emoji: string; visibleMs: number },
   { kind: "numeric"; prompt: string; min: number; max: number },
   number
 > = {
   type: "count_objects",
   generate(input, rng) {
-    const targetCount = input.difficulty === 1 ? rng.int(8, 12) : input.difficulty === 2 ? rng.int(12, 18) : rng.int(16, 24);
-    const distractors = input.difficulty === 1 ? rng.int(4, 7) : rng.int(6, 12);
-    const targetKind = rng.pick(KINDS);
-    const targetFill = rng.pick(FILLS);
-    const shapes: CountShape[] = [];
-    const place = (target: boolean) => {
-      const kind = target ? targetKind : rng.pick(KINDS.filter((k) => k !== targetKind || rng.next() > 0.5));
-      const fill = target ? targetFill : rng.pick(FILLS);
-      shapes.push({
-        kind: target ? targetKind : kind === targetKind && fill === targetFill ? rng.pick(KINDS.filter((k) => k !== targetKind)) : kind,
-        x: rng.int(6, 90),
-        y: rng.int(10, 86),
-        size: rng.int(5, 9),
-        fill: target ? targetFill : fill,
-        target,
+    const count =
+      input.difficulty === 1 ? rng.int(60, 120) : input.difficulty === 2 ? rng.int(140, 240) : rng.int(260, 400);
+    const distractors = input.difficulty === 1 ? rng.int(6, 12) : input.difficulty === 2 ? rng.int(12, 24) : rng.int(18, 36);
+    const emoji = rng.pick(TARGETS);
+    const items: CountItem[] = [];
+    const size = count > 240 ? 2.1 : count > 140 ? 2.5 : 3.0;
+    for (let i = 0; i < count; i++) {
+      items.push({
+        emoji,
+        x: rng.int(3, 97),
+        y: rng.int(6, 94),
+        size: size + rng.int(0, 10) / 10,
       });
-    };
-    for (let i = 0; i < targetCount; i++) place(true);
-    for (let i = 0; i < distractors; i++) place(false);
-    const shuffled = rng.shuffle(shapes);
-    const prompt = `Quantos ${KIND_PT[targetKind]} ${targetFill === "#d32f2f" ? "vermelhos" : targetFill === "#1565c0" ? "azuis" : targetFill === "#2e7d32" ? "verdes" : targetFill === "#f9a825" ? "amarelos" : "roxos"} há?`;
-    const tvShapes = shuffled.map(function (shape) {
-      return { kind: shape.kind, x: shape.x, y: shape.y, size: shape.size, fill: shape.fill };
-    });
+    }
+    for (let i = 0; i < distractors && items.length < MAX_ITEMS; i++) {
+      items.push({
+        emoji: rng.pick(DISTRACTORS),
+        x: rng.int(3, 97),
+        y: rng.int(6, 94),
+        size: size,
+      });
+    }
+    const shuffled = rng.shuffle(items);
+    const visibleMs = input.difficulty === 1 ? 8000 : input.difficulty === 2 ? 7000 : 6000;
+    const prompt = "Quantos " + emoji + " estão no ecrã?";
     return {
-      private: { targetKind, targetFill, count: targetCount, shapes: shuffled },
-      tv: { prompt, shapes: tvShapes, targetKind, targetFill },
-      phone: { kind: "numeric", prompt: "Quantos contaste?", min: 0, max: 40 },
+      private: { emoji, count, items: shuffled, visibleMs },
+      tv: { prompt, items: shuffled, emoji, visibleMs },
+      phone: { kind: "numeric", prompt: "A tua estimativa", min: 0, max: 999 },
       introMs: TIMERS_MS.ROUND_INTRO,
       answerMs: TIMERS_MS.count_objects,
     };
   },
   validate(_priv, payload) {
     const value = typeof payload === "number" ? payload : Number(payload);
-    if (!Number.isInteger(value) || value < 0 || value > 99) return { error: "INVALID_ANSWER" };
+    if (!Number.isInteger(value) || value < 0 || value > 999) return { error: "INVALID_ANSWER" };
     return value;
   },
   score(priv, answer, timing) {
-    const accuracy = answer === priv.count ? 1 : closenessAccuracy(answer, priv.count);
-    return scoreFromAccuracy(accuracy, timing, answer === priv.count ? "Contagem exacta" : `Havia ${priv.count}`);
+    const accuracy = relativeEstimateAccuracy(answer, priv.count);
+    const detail = answer === priv.count ? "Estimativa exacta" : "Havia " + priv.count;
+    return scoreFromAccuracy(accuracy, timing, detail, 100);
   },
   reveal(priv) {
-    return {
-      count: priv.count,
-      targetKind: priv.targetKind,
-      targets: priv.shapes.map(function (shape) {
-        return shape.target;
-      }),
-    };
+    return { count: priv.count, emoji: priv.emoji, items: priv.items };
   },
 };
