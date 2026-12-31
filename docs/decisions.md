@@ -255,3 +255,19 @@ Rounds 1–4 easy, 5–10 medium, 11–14 hard. Generators take `difficulty: 1|2
 **Decision:** `connectRoom` reuses one PartySocket per room code in the tab. Client-side navigation (`/tv` → `/tv/CODE`, `/j/CODE` → `/play/CODE`) keeps that socket. Clock pings start on `WELCOME` only, not also on `open`. `CLOCK_PING` has its own rate-limit bucket so a sync burst cannot return `RATE_LIMITED` during join.
 
 **Trade-off:** A 1s close grace period keeps the socket alive across route changes; a full page unload still drops it.
+
+---
+
+## D27. Balance scales are emoji pans, not letter equations
+
+**Decision:** After a live playtest, `balance_scales` shows balanced pans of emojis. Difficulty 1 is one direct multiple, difficulty 2 chains two scales, difficulty 3 uses a mixed pan. The question is pt-PT such as “Quantas 🍌 pesam o mesmo que 2 🍎?”. Answers stay at or below 12, pans stay at or below 6 items, and tests assert a unique integer answer. The 25s timer stays.
+
+**Trade-off:** The puzzle is easier to read from the sofa, and less of a general linear-system challenge.
+
+---
+
+## D28. Count is a timed crowd estimate
+
+**Decision:** `count_objects` now asks “Quantos 🎈 estão no ecrã?” with about 60–400 overlapping items. The TV shows the picture for 6–8s, then hides it while phones still accept a guess. Scoring uses relative error: full accuracy within 5%, zero at 60% or worse, with a small speed bonus. Reveal shows the true count and the closest player(s).
+
+**Trade-off:** Players estimate instead of counting, which matches the estimate-percentage round that already played well.

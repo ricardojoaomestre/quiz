@@ -6,12 +6,14 @@ import type { TvChallengePayload } from "@quiz/protocol";
 export function TvChallenge({
   payload,
   goAt,
+  visibleUntil,
   serverNow,
   phase,
   roundIndex,
 }: {
   payload: TvChallengePayload;
   goAt?: number;
+  visibleUntil?: number;
   serverNow: number;
   phase?: string;
   roundIndex?: number;
@@ -21,7 +23,14 @@ export function TvChallenge({
     <div>
       <p className="prompt">{payload.prompt}</p>
       {payload.type === "speed_math" ? <div className="code">{String(data.expression || "")}</div> : null}
-      {payload.type === "count_objects" ? <CountSvg shapes={(data.shapes as Shape[]) || []} /> : null}
+      {payload.type === "count_objects" ? (
+        <CountCrowd
+          items={(data.items as CountItem[]) || []}
+          visibleUntil={visibleUntil}
+          serverNow={serverNow}
+          phase={phase}
+        />
+      ) : null}
       {payload.type === "balance_scales" ? <ScalesList scales={(data.scales as Scale[]) || []} /> : null}
       {payload.type === "odd_colour" ? <ColourGrid size={Number(data.size || 3)} cells={(data.cells as string[]) || []} /> : null}
       {payload.type === "estimate_pct" ? <Dots dots={(data.dots as boolean[]) || []} /> : null}
@@ -41,62 +50,95 @@ export function TvChallenge({
   );
 }
 
-interface Shape {
-  kind: string;
+export interface CountItem {
+  emoji: string;
   x: number;
   y: number;
   size: number;
-  fill: string;
 }
 
-function CountSvg({ shapes }: { shapes: Shape[] }) {
+export function CountCrowd({
+  items,
+  visibleUntil,
+  serverNow,
+  phase,
+  forceShow,
+}: {
+  items: CountItem[];
+  visibleUntil?: number;
+  serverNow: number;
+  phase?: string;
+  forceShow?: boolean;
+}) {
+  const hidden = !forceShow && phase === "ANSWERING" && Boolean(visibleUntil && serverNow >= visibleUntil);
+  if (hidden) {
+    return <p className="prompt">A imagem desapareceu. Escreve a tua estimativa.</p>;
+  }
   return (
-    <svg viewBox="0 0 100 100" width="70vw" height="62vh" role="img" aria-label="Figuras para contar">
+    <svg
+      viewBox="0 0 100 100"
+      width="70vw"
+      height="50vh"
+      role="img"
+      aria-label="Figura para estimar"
+      style={{ display: "block", margin: "0 auto" }}
+    >
       <rect x="0" y="0" width="100" height="100" fill="#111" />
-      {shapes.map(function (s, i) {
-        if (s.kind === "circle") return <circle key={i} cx={s.x} cy={s.y} r={s.size / 2} fill={s.fill} />;
-        if (s.kind === "square") return <rect key={i} x={s.x} y={s.y} width={s.size} height={s.size} fill={s.fill} />;
-        const p =
-          s.x +
-          "," +
-          (s.y + s.size) +
-          " " +
-          (s.x + s.size / 2) +
-          "," +
-          s.y +
-          " " +
-          (s.x + s.size) +
-          "," +
-          (s.y + s.size);
-        return <polygon key={i} points={p} fill={s.fill} />;
+      {items.map(function (item, i) {
+        return (
+          <text key={i} x={item.x} y={item.y} fontSize={item.size} textAnchor="middle">
+            {item.emoji}
+          </text>
+        );
       })}
     </svg>
   );
 }
 
-interface Scale {
-  left: { items: string[]; grams: number };
-  right: { items: string[]; grams: number };
+export interface Scale {
+  left: string[];
+  right: string[];
 }
 
-function ScalesList({ scales }: { scales: Scale[] }) {
+export function ScalesList({ scales, solution }: { scales: Scale[]; solution?: Scale }) {
+  const rows = solution ? scales.concat([solution]) : scales;
   return (
     <div>
-      {scales.map(function (row, i) {
-        return (
-          <div key={i} className="prompt" style={{ marginBottom: "1.2vh" }}>
-            {sideText(row.left)} = {sideText(row.right)}
-          </div>
-        );
+      {rows.map(function (row, i) {
+        const solved = Boolean(solution && i === rows.length - 1);
+        return <ScaleSvg key={i} row={row} highlight={solved} />;
       })}
     </div>
   );
 }
 
-function sideText(side: { items: string[]; grams: number }): string {
-  const bits = side.items.slice();
-  if (side.grams) bits.push(side.grams + "g");
-  return bits.join(" + ") || "0";
+function ScaleSvg({ row, highlight }: { row: Scale; highlight: boolean }) {
+  return (
+    <svg viewBox="0 0 120 46" width="78vh" height="30vh" role="img" aria-label="Balança equilibrada" style={{ display: "block" }}>
+      <line x1="16" y1="14" x2="104" y2="14" stroke={highlight ? "#ffd54f" : "#ddd"} strokeWidth="1.8" />
+      <polygon points="60,14 52,30 68,30" fill={highlight ? "#ffd54f" : "#bbb"} />
+      <rect x="4" y="16" width="44" height="22" rx="2" fill="#1c1c1c" stroke="#888" />
+      <rect x="72" y="16" width="44" height="22" rx="2" fill="#1c1c1c" stroke="#888" />
+      <PanItems items={row.left} x={26} />
+      <PanItems items={row.right} x={94} />
+    </svg>
+  );
+}
+
+function PanItems({ items, x }: { items: string[]; x: number }) {
+  const size = items.length > 4 ? 6.2 : 7.4;
+  const start = x - ((items.length - 1) * size) / 2;
+  return (
+    <g>
+      {items.map(function (item, i) {
+        return (
+          <text key={i} x={start + i * size} y="31" textAnchor="middle" fontSize={size}>
+            {item}
+          </text>
+        );
+      })}
+    </g>
+  );
 }
 
 function ColourGrid({ size, cells }: { size: number; cells: string[] }) {

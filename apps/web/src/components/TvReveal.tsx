@@ -1,6 +1,7 @@
 "use client";
 
 import type { PlayerPublic, RoundPublic, ScoreDelta } from "@quiz/protocol";
+import { CountCrowd, ScalesList, type CountItem, type Scale } from "@/components/TvChallenge";
 import { playerRoundLabel } from "@/lib/results";
 
 export function TvReveal({
@@ -22,16 +23,23 @@ export function TvReveal({
       ) : null}
       {round.type === "count_objects" ? (
         <CountReveal
-          shapes={(tv.shapes as Shape[]) || []}
-          targets={(reveal.targets as boolean[]) || []}
+          items={(reveal.items as CountItem[]) || (tv.items as CountItem[]) || []}
           count={Number(reveal.count || 0)}
+          emoji={String(reveal.emoji || "")}
+          answers={round.answers || []}
+          players={players}
         />
       ) : null}
       {round.type === "balance_scales" ? (
-        <p className="prompt">
-          {String(reveal.ask)} pesa {String(reveal.answer)}
-          {reveal.weights ? " · " + weightsText(reveal.weights as Record<string, number>) : ""}
-        </p>
+        <div>
+          <p className="prompt">
+            {String(reveal.askCount || "")} {String(reveal.askEmoji || "")} = {String(reveal.answer)} {String(reveal.unitEmoji || "")}
+          </p>
+          <ScalesList
+            scales={(reveal.scales as Scale[]) || (tv.scales as Scale[]) || []}
+            solution={reveal.solution as Scale | undefined}
+          />
+        </div>
       ) : null}
       {round.type === "odd_colour" ? (
         <ColourReveal
@@ -55,36 +63,57 @@ export function TvReveal({
   );
 }
 
-interface Shape {
-  kind: string;
-  x: number;
-  y: number;
-  size: number;
-  fill: string;
-}
-
-function CountReveal({ shapes, targets, count }: { shapes: Shape[]; targets: boolean[]; count: number }) {
+function CountReveal({
+  items,
+  count,
+  emoji,
+  answers,
+  players,
+}: {
+  items: CountItem[];
+  count: number;
+  emoji: string;
+  answers: { playerId: string; payload: unknown }[];
+  players: PlayerPublic[];
+}) {
+  const closest = closestGuesses(answers, count);
   return (
     <div>
-      <p className="code">{count}</p>
-      <svg viewBox="0 0 100 100" width="42vw" height="32vh" role="img" aria-label="Figuras certas destacadas">
-        <rect x="0" y="0" width="100" height="100" fill="#111" />
-        {shapes.map(function (s, i) {
-          const on = Boolean(targets[i]);
-          const stroke = on ? "#ffd54f" : "none";
-          if (s.kind === "circle") {
-            return <circle key={i} cx={s.x} cy={s.y} r={s.size / 2} fill={s.fill} stroke={stroke} strokeWidth={on ? 1.2 : 0} opacity={on ? 1 : 0.25} />;
-          }
-          if (s.kind === "square") {
-            return <rect key={i} x={s.x} y={s.y} width={s.size} height={s.size} fill={s.fill} stroke={stroke} strokeWidth={on ? 1.2 : 0} opacity={on ? 1 : 0.25} />;
-          }
-          const p =
-            s.x + "," + (s.y + s.size) + " " + (s.x + s.size / 2) + "," + s.y + " " + (s.x + s.size) + "," + (s.y + s.size);
-          return <polygon key={i} points={p} fill={s.fill} stroke={stroke} strokeWidth={on ? 1.2 : 0} opacity={on ? 1 : 0.25} />;
-        })}
-      </svg>
+      <p className="code">
+        {count} {emoji}
+      </p>
+      {closest.length ? <p className="prompt">Mais perto: {closest.map((row) => nicknameOf(players, row.playerId) + " (" + row.guess + ")").join(", ")}</p> : null}
+      <CountCrowd items={items} serverNow={0} forceShow />
     </div>
   );
+}
+
+function closestGuesses(answers: { playerId: string; payload: unknown }[], count: number) {
+  const rows = answers
+    .map(function (answer) {
+      const guess = typeof answer.payload === "number" ? answer.payload : Number(answer.payload);
+      return { playerId: answer.playerId, guess: guess, dist: Math.abs(guess - count) };
+    })
+    .filter(function (row) {
+      return Number.isFinite(row.guess);
+    });
+  if (!rows.length) return [];
+  const best = Math.min.apply(
+    null,
+    rows.map(function (row) {
+      return row.dist;
+    }),
+  );
+  return rows.filter(function (row) {
+    return row.dist === best;
+  });
+}
+
+function nicknameOf(players: PlayerPublic[], playerId: string): string {
+  const player = players.filter(function (p) {
+    return p.id === playerId;
+  })[0];
+  return player ? player.nickname : playerId;
 }
 
 function ColourReveal({ size, cells, oddIndex }: { size: number; cells: string[]; oddIndex: number }) {
@@ -141,14 +170,6 @@ function TriviaReveal({ reveal }: { reveal: Record<string, unknown> }) {
       })}
     </div>
   );
-}
-
-function weightsText(weights: Record<string, number>): string {
-  return Object.keys(weights)
-    .map(function (key) {
-      return key + "=" + weights[key];
-    })
-    .join(" ");
 }
 
 function RoundScores({

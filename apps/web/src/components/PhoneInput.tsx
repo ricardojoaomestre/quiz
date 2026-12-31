@@ -23,7 +23,12 @@ export function PhoneInput({
 }) {
   const data = spec.data as Record<string, unknown>;
   if (spec.kind === "numeric") {
-    return <Numeric disabled={disabled} draftKey={draftKey} onSubmit={onSubmit} />;
+    return (
+      <div>
+        <p>{spec.prompt}</p>
+        <Numeric disabled={disabled} draftKey={draftKey} onSubmit={onSubmit} />
+      </div>
+    );
   }
   if (spec.kind === "choice") {
     const options = (data.options as { id: string; text: string }[]) || [];
