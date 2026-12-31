@@ -1,0 +1,10 @@
+[production]
+chrome >= 69
+safari >= 12
+ios >= 12
+firefox >= 78
+not dead
+
+[development]
+last 1 chrome version
+last 1 safari version
