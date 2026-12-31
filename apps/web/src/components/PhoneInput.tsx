@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { PhoneInputSpec } from "@quiz/protocol";
 import { readStore, writeStore } from "@/lib/party";
 
@@ -129,29 +129,87 @@ function Numeric({
   draftKey?: string;
   onSubmit: (payload: unknown) => void;
 }) {
-  const [value, setValue] = useDraft(draftKey, "0");
+  const [value, setValue] = useDraft(draftKey, "");
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  function focusInput() {
+    const el = inputRef.current;
+    if (!el || disabled) return;
+    el.focus();
+    const end = el.value.length;
+    try {
+      el.setSelectionRange(end, end);
+    } catch {
+      /* iOS number fields can reject selection */
+    }
+  }
+
+  useEffect(
+    function () {
+      const el = inputRef.current;
+      if (!el || disabled) return;
+      function focusNow() {
+        if (!el) return;
+        el.focus();
+        const end = el.value.length;
+        try {
+          el.setSelectionRange(end, end);
+        } catch {
+          /* iOS number fields can reject selection */
+        }
+      }
+      focusNow();
+      const t = window.setTimeout(focusNow, 80);
+      return function () {
+        window.clearTimeout(t);
+      };
+    },
+    [disabled, draftKey],
+  );
+
+  function submit() {
+    if (disabled) return;
+    const n = Number(value);
+    if (!Number.isFinite(n)) {
+      focusInput();
+      return;
+    }
+    onSubmit(n);
+  }
+
+  function onForm(e: FormEvent) {
+    e.preventDefault();
+    submit();
+  }
+
   return (
-    <div className="stack">
+    <form
+      className="numeric-answer"
+      data-testid="numeric-answer"
+      onSubmit={onForm}
+      onPointerDown={function () {
+        focusInput();
+      }}
+    >
       <input
+        ref={inputRef}
         className="input"
         data-testid="numeric-input"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        inputMode="numeric"
+        inputMode="decimal"
+        enterKeyHint="send"
+        autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        autoFocus
+        disabled={disabled}
       />
-      <div className="thumb-bar">
-        <button
-          className="btn"
-          data-testid="submit-answer"
-          disabled={disabled}
-          onClick={function () {
-            onSubmit(Number(value));
-          }}
-        >
-          Enviar
-        </button>
-      </div>
-    </div>
+      <button className="btn" data-testid="submit-answer" disabled={disabled} type="submit">
+        Enviar
+      </button>
+    </form>
   );
 }
 

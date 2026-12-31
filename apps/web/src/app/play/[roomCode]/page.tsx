@@ -1,13 +1,15 @@
 "use client";
 
 import type { PlayerView, ServerEvent } from "@quiz/protocol";
-import { REACTION_EMOJIS } from "@quiz/protocol";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Leaderboard } from "@/components/Leaderboard";
 import { Mascot } from "@/components/Mascot";
+import { NextUpSplash } from "@/components/NextUpSplash";
 import { PhoneInput } from "@/components/PhoneInput";
 import { PodiumStage } from "@/components/PodiumStage";
+import { ReactionFan } from "@/components/ReactionFan";
+import { RoundHeader } from "@/components/RoundHeader";
 import { StageBackground } from "@/components/StageBackground";
 import { phoneResultLine } from "@/lib/results";
 import { setMuted } from "@/lib/sound";
@@ -22,10 +24,22 @@ export default function PlayPage() {
   const [status, setStatus] = useState("A ligar…");
   const [error, setError] = useState("");
   const [sock, setSock] = useState<SocketHandle | null>(null);
+  const [now, setNow] = useState(Date.now());
   const shownPhase = view ? (view.phase === "PAUSED" && view.pausedFrom ? view.pausedFrom : view.phase) : "";
+  const introBudget = 5;
+  void now;
 
   useEffect(function () {
     setMuted(true);
+  }, []);
+
+  useEffect(function () {
+    const t = window.setInterval(function () {
+      setNow(Date.now());
+    }, 200);
+    return function () {
+      window.clearInterval(t);
+    };
   }, []);
 
   useEffect(
@@ -86,14 +100,55 @@ export default function PlayPage() {
               <h1>{view.you.nickname}</h1>
               <div className="score num">{view.you.score} pts</div>
             </div>
+            {shownPhase === "LOBBY" ? (
+              <p className="phone-code-lobby" data-testid="phone-room-code">
+                {roomCode}
+              </p>
+            ) : (
+              <p className="phone-code-badge" data-testid="phone-room-code">
+                {roomCode}
+              </p>
+            )}
+            {shownPhase === "PODIUM" || shownPhase === "LEADERBOARD" ? null : (
+              <ReactionFan
+                onReact={function (emoji) {
+                  if (sock) sock.send({ type: "REACTION", emoji: emoji });
+                }}
+              />
+            )}
           </div>
           {view.phase === "PAUSED" ? <div className="banner">Pausa</div> : null}
-          <p className="phone-kicker">{phaseLabel(shownPhase)}</p>
+          {view.round && shownPhase !== "LOBBY" && shownPhase !== "PODIUM" && shownPhase !== "ROUND_INTRO" ? (
+            <RoundHeader index={view.round.index} total={view.round.total} type={view.round.type} variant="phone" />
+          ) : shownPhase === "ROUND_INTRO" ? null : (
+            <p className="phone-kicker">{phaseLabel(shownPhase)}</p>
+          )}
+          {shownPhase === "ANSWERING" ? (
+            <p className="phone-kicker" data-testid="phase-answering">
+              Responde
+            </p>
+          ) : null}
           {shownPhase === "LOBBY" ? (
             <div className="qr-card phone-wait">
               <p className="phone-prompt">Olha para a TV</p>
               <p>O anfitrião ainda não começou.</p>
             </div>
+          ) : null}
+          {shownPhase === "ROUND_INTRO" && view.round ? (
+            <NextUpSplash
+              index={view.round.index}
+              total={view.round.total}
+              type={view.round.type}
+              remaining={
+                view.phase === "PAUSED" && view.remainingMs != null
+                  ? Math.max(0, Math.ceil(view.remainingMs / 1000))
+                  : view.phaseEndsAt && sock
+                    ? Math.max(0, Math.ceil((view.phaseEndsAt - sock.clock.serverNow()) / 1000))
+                    : null
+              }
+              budget={introBudget}
+              variant="phone"
+            />
           ) : null}
           {shownPhase === "ANSWERING" && view.round && view.round.phone && !view.submitted ? (
             <PhoneInput
@@ -124,21 +179,6 @@ export default function PlayPage() {
               )}
             </div>
           ) : null}
-          {shownPhase === "PODIUM" || shownPhase === "LEADERBOARD" ? null : <div className="react-row">
-            {REACTION_EMOJIS.map(function (emoji) {
-              return (
-                <button
-                  key={emoji}
-                  className="btn btn-secondary"
-                  onClick={function () {
-                    if (sock) sock.send({ type: "REACTION", emoji: emoji });
-                  }}
-                >
-                  {emoji}
-                </button>
-              );
-            })}
-          </div>}
         </div>
       ) : (
         <p>A carregar…</p>

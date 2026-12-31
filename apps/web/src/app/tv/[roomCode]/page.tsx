@@ -9,6 +9,8 @@ import { TvReveal } from "@/components/TvReveal";
 import { Leaderboard } from "@/components/Leaderboard";
 import { Mascot } from "@/components/Mascot";
 import { PodiumStage } from "@/components/PodiumStage";
+import { NextUpSplash } from "@/components/NextUpSplash";
+import { RoundHeader } from "@/components/RoundHeader";
 import { StageBackground } from "@/components/StageBackground";
 import { TimerRing } from "@/components/TimerRing";
 import { emitQuiz, readStore, storageKey } from "@/lib/party";
@@ -159,7 +161,9 @@ export default function TvRoomPage() {
   );
 
   const inLobby = !view || phaseName === "LOBBY";
-  const showCast = Boolean(view && phaseName !== "PODIUM" && phaseName !== "LEADERBOARD" && phaseName !== "REVEAL");
+  const showCast = Boolean(
+    view && phaseName !== "PODIUM" && phaseName !== "LEADERBOARD" && phaseName !== "REVEAL" && phaseName !== "ROUND_INTRO",
+  );
 
   useEffect(
     function () {
@@ -206,12 +210,18 @@ export default function TvRoomPage() {
       {status !== "open" ? <div className="banner">A religar…</div> : null}
       {view && view.phase === "PAUSED" ? <div className="banner">Pausa</div> : null}
       <div className="tv-bar">
-        <div>
-          <p className="tv-kicker">Sala</p>
-          <p className="tv-code" data-testid="room-code">
-            {roomCode}
-          </p>
-        </div>
+        {inLobby ? (
+          <div>
+            <p className="tv-kicker">Sala</p>
+            <p className="tv-code" data-testid="room-code">
+              {roomCode}
+            </p>
+          </div>
+        ) : view && view.round && phaseName !== "ROUND_INTRO" ? (
+          <RoundHeader index={view.round.index} total={view.round.total} type={view.round.type} variant="tv" />
+        ) : (
+          <div />
+        )}
         <div className="tv-tools">
           {remaining !== null && phaseName === "ANSWERING" ? (
             <TimerRing remaining={remaining} total={timerBudget} />
@@ -238,6 +248,11 @@ export default function TvRoomPage() {
           >
             Novo QR do anfitrião
           </button>
+          {inLobby ? null : (
+            <p className="tv-code-badge" data-testid="room-code">
+              {roomCode}
+            </p>
+          )}
         </div>
       </div>
 
@@ -259,15 +274,20 @@ export default function TvRoomPage() {
           <Qr value={hostUrl} label="Anfitrião (uma vez)" />
         ) : null}
 
-        {view && view.round && phaseName !== "LOBBY" && phaseName !== "PODIUM" && phaseName !== "LEADERBOARD" ? (
+        {view && view.round && phaseName === "ROUND_INTRO" ? (
+          <NextUpSplash
+            index={view.round.index}
+            total={view.round.total}
+            type={view.round.type}
+            remaining={remaining}
+            budget={timerBudget}
+            variant="tv"
+          />
+        ) : null}
+
+        {view && view.round && phaseName !== "LOBBY" && phaseName !== "PODIUM" && phaseName !== "LEADERBOARD" && phaseName !== "ROUND_INTRO" ? (
           <div className="tv-challenge">
-            <div className="tv-round-head">
-              <p className="tv-round-label">
-                Ronda {view.round.index + 1}/{view.round.total} · {labelType(view.round.type)}
-              </p>
-            </div>
-            {phaseName === "ROUND_INTRO" ? <h2>{labelType(view.round.type)}</h2> : null}
-            {view.round.tv && (phaseName === "ANSWERING" || phaseName === "ROUND_INTRO") ? (
+            {view.round.tv && phaseName === "ANSWERING" ? (
               <TvChallenge
                 payload={view.round.tv}
                 goAt={view.round.goAt}
@@ -316,18 +336,4 @@ export default function TvRoomPage() {
       </div>
     </main>
   );
-}
-
-function labelType(type: string): string {
-  const map: Record<string, string> = {
-    count_objects: "Estima a quantidade",
-    balance_scales: "Balanças",
-    speed_math: "Contas rápidas",
-    reaction: "Reflexos",
-    memory_sequence: "Memória",
-    odd_colour: "Cor diferente",
-    estimate_pct: "Estima a percentagem",
-    trivia: "Trivia",
-  };
-  return map[type] || type;
 }

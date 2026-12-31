@@ -402,7 +402,8 @@
     var html = "";
     if (statusText) html += "<div class='banner'>" + statusText + "</div>";
     if (view.phase === "PAUSED") html += "<div class='banner'>Pausa</div>";
-    html += "<div class='muted'>Sala</div><div class='code'>" + view.roomCode + "</div>";
+    if (view.phase === "LOBBY") html += "<div class='muted'>Sala</div><div class='code'>" + view.roomCode + "</div>";
+    else html += "<div class='code-badge'>" + view.roomCode + "</div>";
     html +=
       "<p><button id='reissue' class='tv-ok'>Novo QR do anfitrião</button></p>";
     if (view.phase === "LOBBY") {
@@ -421,14 +422,22 @@
     }
     if (view.round && view.phase !== "LOBBY" && view.phase !== "PODIUM") {
       html +=
-        "<p class='muted'>Ronda " +
+        "<p class='round-lite'>Ronda " +
         (view.round.index + 1) +
         "/" +
         view.round.total +
         " · " +
         labelType(view.round.type) +
         "</p>";
-      if (view.phase !== "REVEAL" && view.phase !== "LEADERBOARD") html += challengeHtml(view.round, false);
+      if (view.phase === "ROUND_INTRO") {
+        var introLeft = view.phaseEndsAt ? Math.max(0, Math.ceil((view.phaseEndsAt - (Date.now() + clockOffset)) / 1000)) : 0;
+        html +=
+          "<div class='next-up-lite'><p>A seguir</p><h2>" +
+          esc(labelType(view.round.type)) +
+          "</h2><p class='code-badge'>" +
+          introLeft +
+          " s</p></div>";
+      } else if (view.phase !== "REVEAL" && view.phase !== "LEADERBOARD") html += challengeHtml(view.round, false);
       if (view.phase === "REVEAL") {
         html += "<h2>Resposta</h2><p class='code'>" + esc(revealAnswer(view.round)) + "</p>";
         html += challengeHtml(view.round, true);
@@ -482,8 +491,8 @@
         if (
           view &&
           view.round &&
-          view.phase === "ANSWERING" &&
-          (view.round.type === "reaction" || view.round.type === "count_objects")
+          ((view.phase === "ANSWERING" && (view.round.type === "reaction" || view.round.type === "count_objects")) ||
+            view.phase === "ROUND_INTRO")
         ) {
           render();
         }

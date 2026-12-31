@@ -144,7 +144,7 @@ Phases:
 | Phase | Who acts | Exit |
 | --- | --- | --- |
 | `LOBBY` | Players join/pick avatar; host starts | Host `START` (≥1 connected player) |
-| `ROUND_INTRO` | TV shows challenge type (~3s) | Alarm |
+| `ROUND_INTRO` | TV shows a next-up splash for the upcoming challenge (~5s) | Alarm |
 | `ANSWERING` | Players submit; TV shows who locked in | All submitted **or** alarm **or** host skip |
 | `REVEAL` | TV shows correct answer + deltas | Alarm or host next |
 | `LEADERBOARD` | Standings | Alarm or host next |
