@@ -9,16 +9,63 @@ export interface SocketHandle {
   clock: ClockSync;
 }
 
-export function connectRoom(
-  roomCode: string,
-  onEvent: (event: ServerEvent) => void,
-  onStatus: (status: "connecting" | "open" | "reconnecting") => void,
-  onOpen?: () => void,
-): SocketHandle {
-  const clock = new ClockSync();
-  let closed = false;
-  onStatus("connecting");
+type Status = "connecting" | "open" | "reconnecting";
 
+interface Listener {
+  onEvent: (event: ServerEvent) => void;
+  onStatus: (status: Status) => void;
+  onOpen?: () => void;
+}
+
+interface SharedSocket {
+  roomCode: string;
+  socket: PartySocket;
+  clock: ClockSync;
+  refs: number;
+  closed: boolean;
+  listeners: Set<Listener>;
+  pingTimeouts: number[];
+  pingTimer: number;
+  closeTimer: number | null;
+  onOnline: () => void;
+}
+
+const sharedByRoom = new Map<string, SharedSocket>();
+const CLOSE_GRACE_MS = 1000;
+
+function sendOn(shared: SharedSocket, intent: Record<string, unknown>) {
+  if (shared.closed) return;
+  const payload = Object.assign({ v: PROTOCOL_VERSION }, intent);
+  shared.socket.send(JSON.stringify(payload));
+}
+
+function pingBurst(shared: SharedSocket) {
+  if (shared.closed) return;
+  for (let i = 0; i < shared.pingTimeouts.length; i++) {
+    window.clearTimeout(shared.pingTimeouts[i]);
+  }
+  shared.pingTimeouts = [];
+  for (let i = 0; i < 5; i++) {
+    shared.pingTimeouts.push(
+      window.setTimeout(function () {
+        sendOn(shared, { type: "CLOCK_PING", t0: Date.now() });
+      }, i * 120),
+    );
+  }
+}
+
+function destroy(shared: SharedSocket) {
+  if (shared.closed) return;
+  shared.closed = true;
+  window.clearInterval(shared.pingTimer);
+  for (let i = 0; i < shared.pingTimeouts.length; i++) window.clearTimeout(shared.pingTimeouts[i]);
+  window.removeEventListener("online", shared.onOnline);
+  shared.socket.close();
+  if (sharedByRoom.get(shared.roomCode) === shared) sharedByRoom.delete(shared.roomCode);
+}
+
+function createShared(roomCode: string): SharedSocket {
+  const clock = new ClockSync();
   const socket = new PartySocket({
     host: partyHost(),
     party: "main",
@@ -28,32 +75,37 @@ export function connectRoom(
     maxReconnectionDelay: 8000,
   });
 
-  const pingTimeouts: number[] = [];
+  const shared: SharedSocket = {
+    roomCode: roomCode,
+    socket: socket,
+    clock: clock,
+    refs: 0,
+    closed: false,
+    listeners: new Set(),
+    pingTimeouts: [],
+    pingTimer: 0,
+    closeTimer: null,
+    onOnline: function () {},
+  };
 
-  function send(intent: Record<string, unknown>) {
-    if (closed) return;
-    const payload = Object.assign({ v: PROTOCOL_VERSION }, intent);
-    socket.send(JSON.stringify(payload));
-  }
-
-  function pingBurst() {
-    if (closed) return;
-    for (let i = 0; i < 5; i++) {
-      pingTimeouts.push(
-        window.setTimeout(function () {
-          send({ type: "CLOCK_PING", t0: Date.now() });
-        }, i * 120),
-      );
-    }
-  }
+  shared.onOnline = function () {
+    if (shared.closed) return;
+    if (socket.readyState === socket.OPEN) return;
+    socket.reconnect();
+  };
+  window.addEventListener("online", shared.onOnline);
 
   socket.addEventListener("open", function () {
-    onStatus("open");
-    pingBurst();
-    if (onOpen) onOpen();
+    shared.listeners.forEach(function (listener) {
+      listener.onStatus("open");
+      if (listener.onOpen) listener.onOpen();
+    });
   });
   socket.addEventListener("close", function () {
-    if (!closed) onStatus("reconnecting");
+    if (shared.closed) return;
+    shared.listeners.forEach(function (listener) {
+      listener.onStatus("reconnecting");
+    });
   });
   socket.addEventListener("message", function (ev) {
     let data: ServerEvent;
@@ -67,27 +119,72 @@ export function connectRoom(
     }
     if (data.type === "WELCOME") {
       clock.offset = data.serverNow - Date.now();
-      pingBurst();
+      pingBurst(shared);
     }
-    onEvent(data);
+    shared.listeners.forEach(function (listener) {
+      listener.onEvent(data);
+    });
   });
 
-  const pingTimer = window.setInterval(pingBurst, 20000);
+  shared.pingTimer = window.setInterval(function () {
+    pingBurst(shared);
+  }, 20000);
 
-  function onOnline() {
-    socket.reconnect();
+  return shared;
+}
+
+export function connectRoom(
+  roomCode: string,
+  onEvent: (event: ServerEvent) => void,
+  onStatus: (status: Status) => void,
+  onOpen?: () => void,
+): SocketHandle {
+  const code = String(roomCode || "").toUpperCase();
+  onStatus("connecting");
+  if (!code) {
+    return {
+      send: function () {},
+      close: function () {},
+      clock: new ClockSync(),
+    };
   }
-  window.addEventListener("online", onOnline);
 
+  let shared = sharedByRoom.get(code);
+  if (!shared || shared.closed) {
+    shared = createShared(code);
+    sharedByRoom.set(code, shared);
+  } else if (shared.closeTimer !== null) {
+    window.clearTimeout(shared.closeTimer);
+    shared.closeTimer = null;
+  }
+
+  const listener: Listener = { onEvent: onEvent, onStatus: onStatus, onOpen: onOpen };
+  shared.listeners.add(listener);
+  shared.refs += 1;
+
+  const handleShared = shared;
+  if (handleShared.socket.readyState === handleShared.socket.OPEN) {
+    window.setTimeout(function () {
+      if (!handleShared.listeners.has(listener) || handleShared.closed) return;
+      onStatus("open");
+      if (onOpen) onOpen();
+    }, 0);
+  }
   return {
-    send: send,
-    clock: clock,
+    send: function (intent) {
+      sendOn(handleShared, intent as Record<string, unknown>);
+    },
+    clock: handleShared.clock,
     close: function () {
-      closed = true;
-      window.clearInterval(pingTimer);
-      for (let i = 0; i < pingTimeouts.length; i++) window.clearTimeout(pingTimeouts[i]);
-      window.removeEventListener("online", onOnline);
-      socket.close();
+      if (!handleShared.listeners.has(listener)) return;
+      handleShared.listeners.delete(listener);
+      handleShared.refs -= 1;
+      if (handleShared.refs > 0 || handleShared.closed) return;
+      if (handleShared.closeTimer !== null) window.clearTimeout(handleShared.closeTimer);
+      handleShared.closeTimer = window.setTimeout(function () {
+        handleShared.closeTimer = null;
+        if (handleShared.refs <= 0) destroy(handleShared);
+      }, CLOSE_GRACE_MS);
     },
   };
 }

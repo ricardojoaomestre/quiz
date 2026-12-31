@@ -247,3 +247,11 @@ Rounds 1–4 easy, 5–10 medium, 11–14 hard. Generators take `difficulty: 1|2
 **Trade-off:** Lite TV shows the join URL and host URL as text instead of QR codes.
 
 **Trade-off:** Weaker squat protection vs a playable 8–20 phone room.
+
+---
+
+## D26. One shared room socket per browser tab
+
+**Decision:** `connectRoom` reuses one PartySocket per room code in the tab. Client-side navigation (`/tv` → `/tv/CODE`, `/j/CODE` → `/play/CODE`) keeps that socket. Clock pings start on `WELCOME` only, not also on `open`. `CLOCK_PING` has its own rate-limit bucket so a sync burst cannot return `RATE_LIMITED` during join.
+
+**Trade-off:** A 1s close grace period keeps the socket alive across route changes; a full page unload still drops it.

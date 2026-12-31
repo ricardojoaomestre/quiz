@@ -35,6 +35,7 @@ export default function PlayPage() {
           if (event.type === "STATE") {
             const next = event.view as PlayerView;
             setView(next);
+            setError("");
             emitQuiz("phase", next.phase);
           }
           if (event.type === "ERROR") {

@@ -1,13 +1,37 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page, type WebSocket } from "@playwright/test";
+
+function partySockets(sockets: WebSocket[]): WebSocket[] {
+  return sockets.filter((ws) => ws.url().includes("/parties/main/"));
+}
+
+function openPartySockets(sockets: WebSocket[]): WebSocket[] {
+  return partySockets(sockets).filter((ws) => !ws.isClosed());
+}
+
+function trackSockets(page: Page): WebSocket[] {
+  const sockets: WebSocket[] = [];
+  page.on("websocket", (ws) => {
+    sockets.push(ws);
+  });
+  return sockets;
+}
+
+async function expectNoRateLimit(page: Page) {
+  await expect(page.getByText("Demasiados pedidos")).toHaveCount(0);
+}
 
 async function joinPlayer(browser: Browser, roomCode: string, nickname: string, avatar: string): Promise<Page> {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
+  const sockets = trackSockets(page);
   await page.goto("/j/" + roomCode);
   await page.getByTestId("nickname").fill(nickname);
   await page.getByTestId("avatar-" + avatar).click();
   await page.getByTestId("join-submit").click();
   await expect(page.getByTestId("play-page")).toBeVisible();
+  await expect(page.getByText(nickname)).toBeVisible();
+  await expectNoRateLimit(page);
+  await expect.poll(() => openPartySockets(sockets).length).toBe(1);
   return page;
 }
 
@@ -45,25 +69,39 @@ async function answerIfPossible(player: Page): Promise<boolean> {
 test("TV + host + 3 players can finish a short game", async ({ browser }) => {
   const tvCtx = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
   const tv = await tvCtx.newPage();
+  const tvSockets = trackSockets(tv);
   await tv.goto("/tv");
   await tv.getByTestId("tv-start").click();
   await expect(tv.getByTestId("room-code")).toBeVisible({ timeout: 20_000 });
+  await expect(tv.getByText("Anfitrião (uma vez)")).toBeVisible();
+  await expect.poll(() => openPartySockets(tvSockets).length).toBe(1);
   const roomCode = (await tv.getByTestId("room-code").innerText()).trim();
 
   const hostCtx = await browser.newContext();
   const host = await hostCtx.newPage();
+  const hostSockets = trackSockets(host);
   const hostKey = await tv.evaluate((code) => window.localStorage.getItem("quiz:host-preview:" + code), roomCode);
   expect(hostKey).toBeTruthy();
   await host.goto("/h/" + roomCode + "?k=" + hostKey);
   await expect(host.getByTestId("host-page")).toBeVisible();
+  await expect(host.getByTestId("host-start")).toBeVisible();
+  await expectNoRateLimit(host);
+  await expect.poll(() => openPartySockets(hostSockets).length).toBe(1);
 
   const p1 = await joinPlayer(browser, roomCode, "Ana", "raposa");
   const p2 = await joinPlayer(browser, roomCode, "Rui", "polvo");
   const p3 = await joinPlayer(browser, roomCode, "Ines", "cacto");
 
+  const p1ReloadSockets = trackSockets(p1);
   await p1.reload();
   await expect(p1.getByTestId("play-page")).toBeVisible();
   await expect(p1.getByText("Ana")).toBeVisible();
+  await expectNoRateLimit(p1);
+  await expect.poll(() => openPartySockets(p1ReloadSockets).length).toBe(1);
+
+  await p1.evaluate(() => window.dispatchEvent(new Event("online")));
+  await p1.waitForTimeout(400);
+  await expectNoRateLimit(p1);
 
   await host.getByTestId("host-start").click();
   await host.getByTestId("host-pause").click();
@@ -79,6 +117,9 @@ test("TV + host + 3 players can finish a short game", async ({ browser }) => {
     }
     if (answered === 0) await host.getByTestId("host-skip").click();
     await expect(tv.getByTestId("tv-reveal")).toBeVisible({ timeout: 15_000 });
+    await expectNoRateLimit(p1);
+    await expectNoRateLimit(p2);
+    await expectNoRateLimit(p3);
     await host.getByTestId("host-next").click();
     await host.getByTestId("host-next").click();
   }
@@ -86,6 +127,47 @@ test("TV + host + 3 players can finish a short game", async ({ browser }) => {
   await expect(tv.getByText("Pódio").or(tv.locator(".podium"))).toBeVisible({ timeout: 20_000 });
   await host.getByTestId("host-again").click();
   await expect(tv.getByText("À espera do anfitrião")).toBeVisible();
+  await expectNoRateLimit(tv);
+});
+
+test("each client keeps one party socket and never shows RATE_LIMITED", async ({ browser }) => {
+  const tv = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
+  const tvSockets = trackSockets(tv);
+  await tv.goto("/tv");
+  await tv.getByTestId("tv-start").click();
+  await expect(tv.getByTestId("room-code")).toBeVisible({ timeout: 20_000 });
+  await expect(tv.getByText("Anfitrião (uma vez)")).toBeVisible();
+  const roomCode = (await tv.getByTestId("room-code").innerText()).trim();
+  await expect.poll(() => openPartySockets(tvSockets).length).toBe(1);
+  expect(partySockets(tvSockets).length).toBe(1);
+
+  const tvReloadSockets = trackSockets(tv);
+  await tv.reload();
+  await expect(tv.getByTestId("room-code")).toBeVisible();
+  await expect.poll(() => openPartySockets(tvReloadSockets).length).toBe(1);
+  expect(partySockets(tvReloadSockets).length).toBe(1);
+
+  const host = await (await browser.newContext()).newPage();
+  const hostSockets = trackSockets(host);
+  const hostKey = await tv.evaluate((code) => window.localStorage.getItem("quiz:host-preview:" + code), roomCode);
+  await host.goto("/h/" + roomCode + "?k=" + hostKey);
+  await expect(host.getByTestId("host-page")).toBeVisible();
+  await expect(host.getByTestId("host-start")).toBeVisible();
+  await expectNoRateLimit(host);
+  await expect.poll(() => openPartySockets(hostSockets).length).toBe(1);
+
+  const player = await joinPlayer(browser, roomCode, "Ana", "raposa");
+  const playSockets = trackSockets(player);
+  await player.reload();
+  await expect(player.getByTestId("play-page")).toBeVisible();
+  await expectNoRateLimit(player);
+  await expect.poll(() => openPartySockets(playSockets).length).toBe(1);
+  expect(partySockets(playSockets).length).toBe(1);
+
+  await player.evaluate(() => window.dispatchEvent(new Event("online")));
+  await player.waitForTimeout(500);
+  await expectNoRateLimit(player);
+  await expect.poll(() => openPartySockets(playSockets).length).toBe(1);
 });
 
 test("kicked player can rejoin with a new seat", async ({ browser }) => {
@@ -105,4 +187,10 @@ test("kicked player can rejoin with a new seat", async ({ browser }) => {
   await player.getByTestId("avatar-raposa").click();
   await player.getByTestId("join-submit").click();
   await expect(player.getByTestId("play-page")).toBeVisible();
+  await expectNoRateLimit(player);
+});
+
+test("favicon is served", async ({ request }) => {
+  const res = await request.get("/favicon.ico");
+  expect(res.status()).toBe(200);
 });

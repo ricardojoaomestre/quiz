@@ -235,6 +235,34 @@ describe("room lifecycle", () => {
     expect(Object.values(room.room!.players).some((p) => p.nickname === "Ana")).toBe(true);
   });
 
+  it("does not treat a clock-ping burst as a gameplay rate limit", async () => {
+    const { room } = await boot();
+    room.connect("p1");
+    await room.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
+    for (let i = 0; i < 12; i++) {
+      const ping = await room.handle("p1", intent("CLOCK_PING", { t0: i }));
+      expect(ping.events[0]?.event).toMatchObject({ type: "CLOCK_PONG" });
+    }
+    const profile = await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "raposa" }));
+    expect(profile.events.some((e) => e.event.type === "ERROR" && (e.event as { code: string }).code === "RATE_LIMITED")).toBe(
+      false,
+    );
+  });
+
+  it("still rate-limits a flood of gameplay intents", async () => {
+    const { room } = await boot();
+    room.connect("p1");
+    await room.handle("p1", intent("HELLO", { role: "player", roomCode: "K7QM" }));
+    let limited = false;
+    for (let i = 0; i < 12; i++) {
+      const res = await room.handle("p1", intent("SET_PROFILE", { nickname: "Ana", avatarId: "raposa" }));
+      if (res.events.some((e) => e.event.type === "ERROR" && (e.event as { code: string }).code === "RATE_LIMITED")) {
+        limited = true;
+      }
+    }
+    expect(limited).toBe(true);
+  });
+
   it("caps the room at 20 players", async () => {
     const { room } = await boot();
     for (let i = 0; i < 20; i++) {
